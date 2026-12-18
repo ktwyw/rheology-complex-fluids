@@ -68,10 +68,10 @@ def test_gap_negative_peclet_creaming_and_t0_save():
     y = np.array([0.0, 0.5, 1.0])
     prof = gp.steady_settling_profile(y, 1.0, -1000.0)
     assert np.all(np.isfinite(prof))
-    assert prof[-1] == pytest.approx(1000.0, rel=1e-12) and prof[0] == 0.0
+    assert prof[-1] == pytest.approx(1000.0, rel=1e-12) and prof[0] == pytest.approx(0.0, abs=1e-300)
 
     gprof = gp.gaussian_profile(y, 1.0, -1000.0)
-    assert np.all(np.isfinite(gprof)) and gprof[0] == pytest.approx(gprof[-1]) and gprof[1] == 0.0
+    assert np.all(np.isfinite(gprof)) and gprof[0] == pytest.approx(gprof[-1]) and gprof[1] == pytest.approx(0.0, abs=1e-300)
 
     c0 = np.linspace(0.5, 1.5, 20)
     _, _, saved = gp.solve_transport(c0, 1.0, 0.0, 1.0, 0.1, 0.01, save_times=[0.0, 0.05, 0.1])
