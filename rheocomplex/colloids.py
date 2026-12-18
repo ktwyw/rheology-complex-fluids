@@ -1,0 +1,125 @@
+"""Chapter 9: stable colloidal suspensions.  Particles that repel each other at a distance behave as larger hard
+spheres: the effective size from the pair potential, the coefficient of phi^2 in the viscosity of charged spheres
+(Russel 1978), the viscosity at higher concentration through the effective volume fraction, a scaling estimate of
+shear thinning, and the high-frequency shear modulus from the pair potential.  NumPy only; SI units."""
+
+import numpy as np
+
+from .forces import EPS0, EPS_WATER, KB, T_ROOM
+from .hardspheres import krieger_dougherty
+
+__all__ = ["screened_coulomb", "alpha", "closest_approach", "closest_approach_two_step", "barker_henderson_diameter",
+           "effective_volume_fraction", "steric_effective_volume_fraction", "quadratic_coefficient",
+           "low_shear_viscosity", "closest_approach_in_shear", "neighbour_distance", "high_frequency_modulus"]
+
+
+def screened_coulomb(r, a, psi0, kap, eps_r=EPS_WATER, derivative=0):
+    """Repulsion of two charged spheres with centres r apart, for weakly overlapping double layers:
+    V = 4 pi eps a^2 psi0^2 exp(-kappa (r - 2a)) / r.  derivative = 1 or 2 returns dV/dr or d2V/dr2."""
+    r = np.asarray(r, float)
+    B = 4 * np.pi * eps_r * EPS0 * a**2 * psi0**2 * np.exp(2 * kap * a)
+    e = np.exp(-kap * r)
+    if derivative == 0:
+        return B * e / r
+    if derivative == 1:
+        return -B * e * (kap * r + 1) / r**2
+    if derivative == 2:
+        return B * e * (kap**2 * r**2 + 2 * kap * r + 2) / r**3
+    raise ValueError("derivative must be 0, 1 or 2")
+
+
+def alpha(a, psi0, kap, eps_r=EPS_WATER, T=T_ROOM):
+    """alpha = 4 pi eps psi0^2 a^2 kappa exp(2 a kappa) / k_B T, so that V / k_B T = alpha exp(-kappa r)/(kappa r)."""
+    return 4 * np.pi * eps_r * EPS0 * psi0**2 * a**2 * kap * np.exp(2 * a * kap) / (KB * T)
+
+
+def _log_alpha(a, psi0, kap, eps_r, T):
+    return np.log(4 * np.pi * eps_r * EPS0 * psi0**2 * a**2 * kap / (KB * T)) + 2 * a * kap
+
+
+def closest_approach(a, psi0, kap, energy=1.0, eps_r=EPS_WATER, T=T_ROOM):
+    """Centre-to-centre distance L at which the repulsion equals energy * k_B T: the root of
+    alpha exp(-kappa L)/(kappa L) = energy, by bisection (with ln alpha, to avoid overflow).  Not less than 2a."""
+    la = _log_alpha(a, psi0, kap, eps_r, T) - np.log(energy)
+    f = lambda x: la - x - np.log(x)                    # x = kappa L
+    lo, hi = 2 * kap * a, max(la, 2 * kap * a) + 50.0
+    if f(lo) <= 0:
+        return 2 * a
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if f(mid) > 0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi) / kap
+
+
+def closest_approach_two_step(a, psi0, kap, eps_r=EPS_WATER, T=T_ROOM):
+    """Two steps of the iteration kappa L = ln(alpha / kappa L) started from ln(alpha):
+    L = (1/kappa) ln[alpha / ln(alpha / ln alpha)]."""
+    la = _log_alpha(a, psi0, kap, eps_r, T)
+    return (la - np.log(la - np.log(la))) / kap
+
+
+def barker_henderson_diameter(V_over_kT, r_min, r_max, n=20000):
+    """Effective hard-sphere diameter of a soft repulsion (Barker and Henderson 1967):
+    d = r_min + integral from r_min to r_max of [1 - exp(-V/k_B T)] dr, r_min being the hard core (2a)."""
+    r = np.linspace(r_min, r_max, n)
+    return r_min + np.trapezoid(1 - np.exp(-V_over_kT(r)), r)
+
+
+def effective_volume_fraction(phi, L, a):
+    """phi (L / 2a)^3: the volume fraction of hard spheres of diameter L."""
+    return np.asarray(phi, float) * (L / (2 * a)) ** 3
+
+
+def steric_effective_volume_fraction(phi, delta, a):
+    """phi (1 + delta/a)^3 for a layer of thickness delta."""
+    return np.asarray(phi, float) * (1 + delta / a) ** 3
+
+
+def quadratic_coefficient(L_over_a):
+    """Coefficient of phi^2 in the low-shear viscosity of charged spheres with closest approach L
+    (Russel 1978): 2.5 + (3/40) (L/a)^5.  Far-field hydrodynamics only: 4.9 for hard spheres (L = 2a)."""
+    return 2.5 + 3 / 40 * np.asarray(L_over_a, float) ** 5
+
+
+def low_shear_viscosity(phi, L, a, phi_max=0.63):
+    """Krieger-Dougherty relation with the effective volume fraction; nan at and above maximum packing."""
+    pe = np.atleast_1d(effective_volume_fraction(phi, L, a))
+    out = np.full(pe.shape, np.nan)
+    ok = pe < phi_max
+    out[ok] = krieger_dougherty(pe[ok], phi_max)
+    return out if out.size > 1 else float(out[0])
+
+
+def closest_approach_in_shear(a, psi0, kap, eta_s, rate, coefficient=6 * np.pi, eps_r=EPS_WATER):
+    """Scaling estimate of the distance to which a shear flow pushes two charged spheres together: the repulsive
+    force -dV/dr equals coefficient * eta_s a^2 rate (the coefficient 6 pi is an assumed scale).  Not less than 2a."""
+    F = coefficient * eta_s * a**2 * rate
+    g = lambda r: -screened_coulomb(r, a, psi0, kap, eps_r, derivative=1) - F
+    lo, hi = 2 * a, 2 * a + 200 / kap
+    if g(lo) <= 0:
+        return 2 * a
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if g(mid) > 0:
+            lo = mid
+        else:
+            hi = mid
+    return 0.5 * (lo + hi)
+
+
+def neighbour_distance(phi, a, phi_m=0.7405):
+    """Centre distance R of nearest neighbours in a regular arrangement that would be close packed (phi_m) at
+    contact: R = 2a (phi_m/phi)^(1/3)."""
+    return 2 * a * (phi_m / np.asarray(phi, float)) ** (1 / 3)
+
+
+def high_frequency_modulus(phi, a, dV, d2V, z=12, phi_m=0.7405):
+    """Shear modulus of an arrangement in which every particle has z neighbours at the distance R, deformed
+    affinely and averaged over orientations: G = (n z / 30) [R^2 V''(R) + 4 R V'(R)], n = 3 phi / (4 pi a^3).
+    dV and d2V are functions of r."""
+    R = neighbour_distance(phi, a, phi_m)
+    n = 3 * np.asarray(phi, float) / (4 * np.pi * a**3)
+    return n * z / 30 * (R**2 * d2V(R) + 4 * R * dV(R))

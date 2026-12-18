@@ -1,0 +1,186 @@
+"""Chapter 5: dilute emulsions.  A drop of viscosity p eta_s and radius a in a liquid of viscosity eta_s, with
+interfacial tension Gamma: the Stokes flow in and around a spherical drop in a linear flow (Taylor 1932), the
+small-deformation theory of the shape, and the stress of a dilute emulsion to first order in the deformation.
+NumPy only.  The shape is r = a (1 + n.S.n) with a symmetric traceless tensor S."""
+
+import numpy as np
+
+__all__ = ["taylor_coefficient", "high_frequency_coefficient", "drop_time", "capillary_number", "relaxation_factor",
+           "strain_coupling", "tension_coefficient", "velocity_outside", "velocity_inside", "pressure_outside",
+           "pressure_inside", "normal_stress_jump_coefficient", "taylor_deformation", "limiting_deformation",
+           "steady_shape_shear", "cox_deformation", "shape_rate", "evolve_shape", "deformation_and_angle",
+           "particle_stress", "psi1_coefficient", "dynamic_viscosity", "critical_capillary_taylor"]
+
+
+def _check_p(p):
+    if np.any(np.asarray(p) < 0):
+        raise ValueError("the viscosity ratio must not be negative")
+
+
+def taylor_coefficient(p):
+    """Coefficient of phi in the viscosity of a dilute emulsion, (1 + 5p/2) / (1 + p): 1 for bubbles, 5/2 for rigid
+    spheres (Taylor 1932)."""
+    _check_p(p)
+    return (1 + 2.5 * p) / (1 + p)
+
+
+def high_frequency_coefficient(p):
+    """Coefficient of phi when the interfacial tension has no time to act, 5 (p - 1) / (2p + 3)."""
+    _check_p(p)
+    return 5 * (p - 1) / (2 * p + 3)
+
+
+def drop_time(a, eta_s, Gamma):
+    """lambda_d = a eta_s / Gamma."""
+    if a <= 0 or eta_s <= 0 or Gamma <= 0:
+        raise ValueError("a, eta_s and Gamma must be positive")
+    return a * eta_s / Gamma
+
+
+def capillary_number(rate, a, eta_s, Gamma):
+    """Ca = eta_s rate a / Gamma."""
+    return rate * drop_time(a, eta_s, Gamma)
+
+
+def relaxation_factor(p):
+    """Relaxation time of the shape over lambda_d: (2p + 3)(19p + 16) / (40 (p + 1))."""
+    _check_p(p)
+    return (2 * p + 3) * (19 * p + 16) / (40 * (p + 1))
+
+
+def strain_coupling(p):
+    """c1 = 5 / (2p + 3): rate of growth of the shape tensor per unit rate of strain."""
+    _check_p(p)
+    return 5 / (2 * p + 3)
+
+
+def tension_coefficient(p):
+    """kappa = 8 / (2p + 3): the stress carried by the deformed interfaces is kappa (Gamma phi / a) S."""
+    _check_p(p)
+    return 8 / (2 * p + 3)
+
+
+def velocity_outside(x, E, p, a=1.0):
+    """Velocity outside a spherical drop held spherical by its interfacial tension, in the flow u = E.x."""
+    x = np.atleast_2d(np.asarray(x, float))
+    r = np.linalg.norm(x, axis=1)[:, None]
+    Ex = x @ np.asarray(E, float).T
+    q = np.sum(x * Ex, axis=1)[:, None]
+    c3, c5 = (5 * p + 2) / (2 * (p + 1)), p / (p + 1)
+    return Ex - c3 * a**3 * x * q / r**5 - c5 * a**5 * (Ex / r**5 - 2.5 * x * q / r**7)
+
+
+def velocity_inside(x, E, p, a=1.0):
+    """Velocity inside the same drop."""
+    x = np.atleast_2d(np.asarray(x, float))
+    r2 = np.sum(x * x, axis=1)[:, None]
+    Ex = x @ np.asarray(E, float).T
+    q = np.sum(x * Ex, axis=1)[:, None]
+    return ((5 * r2 / a**2 - 3) * Ex - 2 * x * q / a**2) / (2 * (p + 1))
+
+
+def pressure_outside(x, E, p, a=1.0, eta_s=1.0):
+    """Pressure outside the drop (zero far away)."""
+    x = np.atleast_2d(np.asarray(x, float))
+    r = np.linalg.norm(x, axis=1)
+    q = np.einsum("ni,ij,nj->n", x, np.asarray(E, float), x)
+    return -(5 * p + 2) / (p + 1) * eta_s * a**3 * q / r**5
+
+
+def pressure_inside(x, E, p, a=1.0, eta_s=1.0):
+    """Pressure inside the drop, up to the constant 2 Gamma / a."""
+    x = np.atleast_2d(np.asarray(x, float))
+    q = np.einsum("ni,ij,nj->n", x, np.asarray(E, float), x)
+    return 21 * p * eta_s * q / (2 * (p + 1) * a**2)
+
+
+def normal_stress_jump_coefficient(p):
+    """J in: (normal stress outside) - (normal stress inside) = constant + J eta_s n.E.n on the spherical drop,
+    J = (19p + 16) / (2 (p + 1))."""
+    _check_p(p)
+    return (19 * p + 16) / (2 * (p + 1))
+
+
+def taylor_deformation(Ca, p):
+    """D = (L - B)/(L + B) to first order in Ca in simple shear: Ca (19p + 16) / (16p + 16) (Taylor 1934)."""
+    _check_p(p)
+    return np.asarray(Ca, float) * (19 * p + 16) / (16 * p + 16)
+
+
+def limiting_deformation(p):
+    """Deformation of a viscous drop at large shear rate in the small-deformation theory, 5 / (2 (2p + 3))."""
+    return 0.5 * strain_coupling(p)
+
+
+def steady_shape_shear(Ca, p):
+    """Steady shape tensor in simple shear u1 = gamma_dot x2 from the small-deformation theory with rotation.
+    Returns (S11, S12) with S22 = -S11, S33 = 0; x = gamma_dot tau = Ca relaxation_factor(p)."""
+    x = np.asarray(Ca, float) * relaxation_factor(p)
+    c1 = strain_coupling(p)
+    return 0.5 * c1 * x**2 / (1 + x**2), 0.5 * c1 * x / (1 + x**2)
+
+
+def deformation_and_angle(S):
+    """D = (L - B)/(L + B) and the angle (radians) of the long axis from the 1-axis in the 1-2 plane, for a shape
+    tensor S (first order: D is half the difference of the largest and smallest principal values)."""
+    S = np.asarray(S, float)
+    w, v = np.linalg.eigh(S)
+    k = np.argmax(w)
+    ang = np.arctan2(v[1, k], v[0, k])
+    ang = (ang + np.pi / 2) % np.pi - np.pi / 2
+    return 0.5 * (w.max() - w.min()), ang
+
+
+def cox_deformation(Ca, p):
+    """Formula of Cox (1969) for small Ca or large p: D = 5 (19p + 16) / (4 (p + 1) sqrt((20/Ca)^2 + (19p)^2))."""
+    Ca = np.asarray(Ca, float)
+    return 5 * (19 * p + 16) / (4 * (p + 1) * np.sqrt((20 / Ca) ** 2 + (19 * p) ** 2))
+
+
+def shape_rate(S, L, p, lam_d):
+    """dS/dt = W.S - S.W + c1 E - S / tau, with tau = lam_d relaxation_factor(p)."""
+    L = np.asarray(L, float)
+    E, W = 0.5 * (L + L.T), 0.5 * (L - L.T)
+    return W @ S - S @ W + strain_coupling(p) * E - S / (lam_d * relaxation_factor(p))
+
+
+def evolve_shape(S0, L_of_t, p, lam_d, t):
+    """Shape tensor at the times t (increasing) by the classical Runge-Kutta method with the given steps."""
+    S = np.array(S0, float)
+    out = [S.copy()]
+    for t0, t1 in zip(t[:-1], t[1:]):
+        h = t1 - t0
+        k1 = shape_rate(S, L_of_t(t0), p, lam_d)
+        k2 = shape_rate(S + 0.5 * h * k1, L_of_t(t0 + 0.5 * h), p, lam_d)
+        k3 = shape_rate(S + 0.5 * h * k2, L_of_t(t0 + 0.5 * h), p, lam_d)
+        k4 = shape_rate(S + h * k3, L_of_t(t1), p, lam_d)
+        S = S + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4)
+        out.append(S.copy())
+    return np.array(out)
+
+
+def particle_stress(E, S, p, eta_s=1.0, Gamma=1.0, a=1.0):
+    """Particle stress per unit volume fraction, to first order in the deformation:
+    2 eta_s [5 (p - 1)/(2p + 3)] E + [8/(2p + 3)] (Gamma / a) S."""
+    return 2 * eta_s * high_frequency_coefficient(p) * np.asarray(E, float) + tension_coefficient(p) * Gamma / a * np.asarray(S, float)
+
+
+def psi1_coefficient(p):
+    """First normal stress coefficient of a dilute emulsion over eta_s lambda_d phi: (19p + 16)^2 / (40 (p + 1)^2)."""
+    _check_p(p)
+    return (19 * p + 16) ** 2 / (40 * (p + 1) ** 2)
+
+
+def dynamic_viscosity(omega, p, lam_d):
+    """Complex intrinsic viscosity [eta'] - i [eta''] of a dilute emulsion in small-amplitude oscillation (one
+    relaxation time tau).  Returns ([eta'], [eta''])."""
+    x = np.asarray(omega, float) * lam_d * relaxation_factor(p)
+    hi, lo = high_frequency_coefficient(p), taylor_coefficient(p)
+    return hi + (lo - hi) / (1 + x**2), (lo - hi) * x / (1 + x**2)
+
+
+def critical_capillary_taylor(p):
+    """Capillary number at which the first-order deformation reaches 1/2 (Taylor's estimate of bursting):
+    8 (p + 1) / (19p + 16)."""
+    _check_p(p)
+    return 8 * (p + 1) / (19 * p + 16)

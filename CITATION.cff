@@ -1,0 +1,46 @@
+cff-version: 1.2.0
+message: "If you use this material, please cite it as below."
+type: software
+title: "Rheology of Complex Fluids by Computing: executed notebooks on suspensions and polymeric liquids"
+version: 1.0.0
+date-released: 2026-12-18
+authors:
+  - family-names: Wang
+    given-names: Yanwei
+    orcid: "https://orcid.org/0000-0002-8488-9833"
+    email: yanwei.wang@nu.edu.kz
+repository-code: "https://github.com/ktwyw/rheology-complex-fluids"
+url: "https://ktwyw.github.io/rheology-complex-fluids/"
+license:
+  - MIT
+  - CC-BY-4.0
+keywords:
+  - suspension rheology
+  - colloids
+  - polymer rheology
+  - Einstein viscosity
+  - reptation
+  - time-temperature superposition
+  - learning by computing
+  - education
+abstract: >-
+  An open book of sixteen executed Jupyter notebooks with worked solutions, and
+  a small Python package, on the rheology of suspensions, emulsions and
+  polymeric liquids: dilute suspensions of spheres and spheroids, drops,
+  colloidal forces, Brownian hard spheres, packing, stable and flocculated
+  colloids, polymer coils, dilute solutions, entangled melts, molecular weight
+  distribution, temperature, and a closing project. Each chapter derives one
+  result, computes it and checks it against an independent solution.
+references:
+  - type: book
+    title: "Rheology: Principles, Measurements, and Applications"
+    authors:
+      - family-names: Macosko
+        given-names: Christopher W.
+    publisher:
+      name: Wiley-VCH
+      city: New York
+    year: 1994
+    isbn: "978-0-471-18575-8"
+    url: "https://macosko.cems.umn.edu/macosko-textbooks"
+    notes: "The textbook on which this project is primarily based."

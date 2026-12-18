@@ -1,0 +1,60 @@
+# Jupyter Book 2 (mystmd) configuration
+version: 1
+project:
+  title: "Rheology of Complex Fluids by Computing"
+  description: Suspensions, emulsions and polymeric liquids in executed notebooks in which every result is derived, computed and checked against an independent solution.
+  keywords: [suspension rheology, colloids, polymer rheology, Einstein viscosity, learning by computing]
+  authors:
+    - name: Yanwei Wang
+      orcid: 0000-0002-8488-9833
+  license:
+    content: CC-BY-4.0
+    code: MIT
+  github: ktwyw/rheology-complex-fluids
+  toc:
+    - file: docs/intro.md
+    - title: "Part I. Dilute suspensions"
+      children:
+        - file: notebooks/part1_dilute_suspensions/01_einstein.ipynb
+        - file: solutions/part1_dilute_suspensions/01_solutions.ipynb
+        - file: notebooks/part1_dilute_suspensions/02_gap.ipynb
+        - file: solutions/part1_dilute_suspensions/02_solutions.ipynb
+        - file: notebooks/part1_dilute_suspensions/03_jeffery.ipynb
+        - file: solutions/part1_dilute_suspensions/03_solutions.ipynb
+        - file: notebooks/part1_dilute_suspensions/04_spheroid_stress.ipynb
+        - file: solutions/part1_dilute_suspensions/04_solutions.ipynb
+        - file: notebooks/part1_dilute_suspensions/05_drops.ipynb
+        - file: solutions/part1_dilute_suspensions/05_solutions.ipynb
+    - title: "Part II. Concentrated and colloidal suspensions"
+      children:
+        - file: notebooks/part2_concentrated_suspensions/06_forces.ipynb
+        - file: solutions/part2_concentrated_suspensions/06_solutions.ipynb
+        - file: notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb
+        - file: solutions/part2_concentrated_suspensions/07_solutions.ipynb
+        - file: notebooks/part2_concentrated_suspensions/08_packing.ipynb
+        - file: solutions/part2_concentrated_suspensions/08_solutions.ipynb
+        - file: notebooks/part2_concentrated_suspensions/09_colloids.ipynb
+        - file: solutions/part2_concentrated_suspensions/09_solutions.ipynb
+        - file: notebooks/part2_concentrated_suspensions/10_flocs.ipynb
+        - file: solutions/part2_concentrated_suspensions/10_solutions.ipynb
+    - title: "Part III. Polymeric liquids"
+      children:
+        - file: notebooks/part3_polymeric_liquids/11_coils.ipynb
+        - file: solutions/part3_polymeric_liquids/11_solutions.ipynb
+        - file: notebooks/part3_polymeric_liquids/12_chains.ipynb
+        - file: solutions/part3_polymeric_liquids/12_solutions.ipynb
+        - file: notebooks/part3_polymeric_liquids/13_reptation.ipynb
+        - file: solutions/part3_polymeric_liquids/13_solutions.ipynb
+        - file: notebooks/part3_polymeric_liquids/14_blends.ipynb
+        - file: solutions/part3_polymeric_liquids/14_solutions.ipynb
+        - file: notebooks/part3_polymeric_liquids/15_temperature.ipynb
+        - file: solutions/part3_polymeric_liquids/15_solutions.ipynb
+        - file: notebooks/part3_polymeric_liquids/16_project.ipynb
+        - file: solutions/part3_polymeric_liquids/16_solutions.ipynb
+    - file: docs/notation.md
+    - file: docs/errata_check.md
+    - file: docs/references.md
+site:
+  template: book-theme
+  options:
+    logo_text: Rheology of Complex Fluids by Computing

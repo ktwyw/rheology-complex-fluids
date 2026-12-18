@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rheocomplex"
+version = "1.0.0"
+description = "Rheology of Complex Fluids by Computing: executed notebooks on suspensions, emulsions and polymeric liquids"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Yanwei Wang", email = "yanwei.wang@nu.edu.kz" }]
+dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Homepage = "https://ktwyw.github.io/rheology-complex-fluids/"
+Repository = "https://github.com/ktwyw/rheology-complex-fluids"
+
+[project.optional-dependencies]
+book = ["scipy>=1.10", "matplotlib>=3.7", "jupyter-book>=2", "nbformat", "nbclient", "ipykernel"]
+test = ["pytest>=7", "scipy>=1.10", "matplotlib>=3.7"]
+
+[tool.setuptools]
+packages = ["rheocomplex"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
