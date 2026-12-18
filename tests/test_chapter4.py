@@ -6,7 +6,8 @@ from rheocomplex import reference as ref
 from rheocomplex import spheroid_stress as ss
 
 SOLVER = ss.OrientationSolver(16)
-LSH = np.zeros((3, 3)); LSH[0, 1] = 1.0
+LSH = np.zeros((3, 3))
+LSH[0, 1] = 1.0
 
 
 def test_sphere_limit_and_continuity():
@@ -29,12 +30,14 @@ def test_slender_coefficients():
     r = 1000.0
     A, B, C, F = ss.stress_coefficients(r)
     assert A == pytest.approx(r**2 / (4 * (np.log(2 * r) - 1.5)), rel=2e-3)
+    assert abs(B) < 1.0
     assert F == pytest.approx(3 * r**2 / (np.log(2 * r) - 0.5), rel=2e-3)
     assert C == pytest.approx(2.0, abs=1e-4)
 
 
 def test_stresslet_against_stokes_solution():
-    e = np.array([0.6, 0.64, 0.48]); e /= np.linalg.norm(e)
+    e = np.array([0.6, 0.64, 0.48])
+    e /= np.linalg.norm(e)
     S, _, _ = ref.mfs_spheroid_stresslet(2.0, 1.0, e, LSH)
     S0 = ss.stresslet_free(e, 0.5 * (LSH + LSH.T), 2.0, a=2.0)
     assert np.abs(S - S0).max() / np.abs(S0).max() < 1e-4
@@ -67,7 +70,7 @@ def test_shear_thinning_and_normal_stresses():
     e1, n1, n2, b1 = ss.shear_functions(1.0, 10.0, SOLVER)
     e2, m1, m2, b2 = ss.shear_functions(10.0, 10.0, SOLVER)
     assert e2 < e1 < ss.low_pe_viscosity(10.0)
-    assert n1 > 0 and n2 < 0 and m1 > n1
+    assert n1 > 0 and n2 < 0 and m2 < 0 and m1 > n1
     assert e2 == pytest.approx(8.95036, rel=1e-5)
     assert b2 < b1
 
@@ -80,5 +83,5 @@ def test_relaxation_and_dynamic_viscosity():
     assert -np.log(a1 / a0) / 0.1 == pytest.approx(6.0, rel=1e-8)
     ep, epp = ss.dynamic_viscosity(np.array([0.0, 6.0]), 10.0)
     assert ep[0] == pytest.approx(ss.low_pe_viscosity(10.0))
-    A, B, C, F = ss.stress_coefficients(10.0)
+    _, _, _, F = ss.stress_coefficients(10.0)
     assert epp[1] == pytest.approx(F * jf.shape_factor(10.0) / 30)

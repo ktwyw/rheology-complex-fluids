@@ -81,8 +81,12 @@ def fluctuation_factor(Z, X=1.47):
 def viscosity_exponent(Z, X=1.47):
     """Local exponent d ln(eta_0)/d ln(M) with the fluctuation correction, eta_0 ~ Z^3 (1 - X/Z^(1/2))^3:
     3 + (3/2) (X/Z^(1/2)) / (1 - X/Z^(1/2))."""
-    y = X / np.sqrt(np.asarray(Z, float))
-    return 3 + 1.5 * y / (1 - y)
+    Z_arr = np.asarray(Z, float)
+    if np.any(Z_arr <= X**2):
+        raise ValueError("the correction needs Z > X^2")
+    y = X / np.sqrt(Z_arr)
+    out = 3 + 1.5 * y / (1 - y)
+    return float(out) if np.ndim(Z) == 0 else out
 
 
 def survival_by_walkers(Z, steps, walkers, rng):
@@ -91,11 +95,13 @@ def survival_by_walkers(Z, steps, walkers, rng):
     chain has passed it.  Returns the surviving fraction after 0, 1, ..., steps steps (average over walkers).
     For this walk the curvilinear diffusion coefficient is 1/2 and tau_d = L^2/(pi^2 D) = 2 Z^2 / pi^2."""
     x = np.zeros(walkers)
-    hi = np.zeros(walkers); lo = np.zeros(walkers)
+    hi = np.zeros(walkers)
+    lo = np.zeros(walkers)
     out = [1.0]
     for _ in range(steps):
         x += rng.choice((-1.0, 1.0), walkers)
-        np.maximum(hi, x, out=hi); np.minimum(lo, x, out=lo)
+        np.maximum(hi, x, out=hi)
+        np.minimum(lo, x, out=lo)
         out.append(float(np.mean(np.clip(Z - (hi - lo), 0, None)) / Z))
     return np.array(out)
 
@@ -110,6 +116,8 @@ def repton_chains(N, chains, sweeps, rng, record=1):
     Returns a dictionary with 'time' (sweeps), 'survival' (mean fraction of the cells occupied at time 0 that
     have been occupied ever since), 'msd' (mean-square displacement of the middle of the chain along the tube,
     in cells), and 'length' (mean number of occupied cells)."""
+    if N < 2:
+        raise ValueError("need at least 2 reptons")
     # link variables s_i = x_{i+1} - x_i in {0, 1}; start with random links (the equilibrium state)
     s = rng.integers(0, 2, size=(chains, N - 1)).astype(np.int8)
     x1 = np.zeros(chains, np.int64)                       # position of the first repton
@@ -125,20 +133,23 @@ def repton_chains(N, chains, sweeps, rng, record=1):
         for k in range(N):
             i, d = which[k], direction[k]
             # interior repton i (1 <= i <= N-2): forward if s[i-1] = 0 and s[i] = 1; backward if s[i-1] = 1 and s[i] = 0
-            inner = (i > 0) & (i < N - 1)
-            ii = np.where(inner, i, 1)
-            left, right = s[idx, ii - 1], s[idx, ii]
-            fwd = inner & (d == 1) & (left == 0) & (right == 1)
-            bwd = inner & (d == 0) & (left == 1) & (right == 0)
-            swap = fwd | bwd
-            s[idx[swap], ii[swap] - 1] = right[swap]
-            s[idx[swap], ii[swap]] = left[swap]
+            if N > 2:
+                inner = (i > 0) & (i < N - 1)
+                ii = np.where(inner, i, 1)
+                left, right = s[idx, ii - 1], s[idx, ii]
+                fwd = inner & (d == 1) & (left == 0) & (right == 1)
+                bwd = inner & (d == 0) & (left == 1) & (right == 0)
+                swap = fwd | bwd
+                s[idx[swap], ii[swap] - 1] = right[swap]
+                s[idx[swap], ii[swap]] = left[swap]
             # first repton: forward if s[0] = 1 (retract), backward if s[0] = 0 (advance into a new cell)
             f = i == 0
             f_fwd = f & (d == 1) & (s[:, 0] == 1)
             f_bwd = f & (d == 0) & (s[:, 0] == 0)
-            s[f_fwd, 0] = 0; x1[f_fwd] += 1
-            s[f_bwd, 0] = 1; x1[f_bwd] -= 1
+            s[f_fwd, 0] = 0
+            x1[f_fwd] += 1
+            s[f_bwd, 0] = 1
+            x1[f_bwd] -= 1
             # last repton: forward if s[-1] = 0 (advance), backward if s[-1] = 1 (retract)
             l = i == N - 1
             l_fwd = l & (d == 1) & (s[:, -1] == 0)
@@ -172,8 +183,13 @@ def orientation_tensor(E, n=48):
     """Strain measure of the tube model with independent alignment: 5 (<(E.u)(E.u)/|E.u|^2> - I/3), the average
     taken over isotropic unit vectors u; E is the deformation gradient.  The factor 5 makes the shear component
     equal to the shear strain for small strains."""
+    E_arr = np.asarray(E, float)
+    scale = float(np.max(np.abs(E_arr)))
+    if scale == 0.0:
+        raise ValueError("deformation gradient E must be non-zero")
+    E_scaled = E_arr / scale
     u, w = sphere_points(n)
-    v = u @ np.asarray(E, float).T
+    v = u @ E_scaled.T
     v /= np.linalg.norm(v, axis=1, keepdims=True)
     return 5 * ((v * w[:, None]).T @ v - np.eye(3) / 3)
 
@@ -205,16 +221,36 @@ def damping_function(gamma, n=48):
     """h(gamma) = Q12(gamma)/gamma: the factor by which the modulus after a step strain gamma is lower than
     in the linear range."""
     g = np.atleast_1d(np.asarray(gamma, float))
-    return shear_strain_measure(g, n)[:, 0] / g
+    out = np.empty_like(g)
+    small = np.abs(g) < 1e-4
+    out[small] = 1.0 - (5.0 / 21.0) * g[small] ** 2
+    if np.any(~small):
+        out[~small] = shear_strain_measure(g[~small], n)[:, 0] / g[~small]
+    return out
 
 
 def extension_strain_measure(stretch, n=48):
     """Q11 - Q22 of `orientation_tensor` for a uniaxial extension with the stretch ratio 'stretch' (array allowed)."""
     lam = np.atleast_1d(np.asarray(stretch, float))
+    if np.any(lam <= 0):
+        raise ValueError("stretch ratio must be positive")
+    # Axisymmetric 1D Gauss-Legendre quadrature along the stretch axis with sinh mapping at large stretch
+    y, wy = np.polynomial.legendre.leggauss(2 * n)
     out = np.empty(len(lam))
-    for k, lk in enumerate(lam):
-        Q = orientation_tensor(np.diag([lk, lk**-0.5, lk**-0.5]), n)
-        out[k] = Q[0, 0] - Q[1, 1]
+    for k_, lk in enumerate(lam):
+        k = abs(np.log(lk)) * 1.5 + 1.0
+        x = np.sinh(k * y) / np.sinh(k)
+        w = 0.5 * wy * k * np.cosh(k * y) / np.sinh(k)
+        # Factor out max(lk^2, lk^-1) so arbitrary stretches never overflow or underflow
+        if lk >= 1.0:
+            inv3 = lk**-3.0
+            num = x**2 - 0.5 * inv3 * (1.0 - x**2)
+            den = x**2 + inv3 * (1.0 - x**2)
+        else:
+            l3 = lk**3.0
+            num = l3 * x**2 - 0.5 * (1.0 - x**2)
+            den = l3 * x**2 + (1.0 - x**2)
+        out[k_] = 5.0 * np.sum(w * num / den)
     return out
 
 
@@ -243,4 +279,4 @@ def steady_extension_stress(rate, tau_d=1.0, points=400, n=32):
     """Steady tensile stress (sigma_11 - sigma_22) over G_N in uniaxial extension at the rate 'rate'."""
     s = _memory_times(tau_d, points)
     r = np.atleast_1d(np.asarray(rate, float))
-    return np.array([extension_strain_measure(np.exp(np.minimum(rk * s, 300.0)), n).mean() for rk in r])
+    return np.array([extension_strain_measure(np.exp(np.clip(rk * s, -100.0, 100.0)), n).mean() for rk in r])

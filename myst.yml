@@ -2,59 +2,118 @@
 version: 1
 project:
   title: "Rheology of Complex Fluids by Computing"
-  description: Suspensions, emulsions and polymeric liquids in executed notebooks in which every result is derived, computed and checked against an independent solution.
-  keywords: [suspension rheology, colloids, polymer rheology, Einstein viscosity, learning by computing]
+  description: "Where the viscosity and viscoelasticity of suspensions, emulsions, and polymeric liquids come from, and how classical constitutive and scaling laws behave across regimes — 32 executed Jupyter notebooks with every model checked against an independent solution."
+  keywords:
+    - suspension rheology
+    - colloids
+    - emulsions
+    - polymer rheology
+    - Einstein viscosity
+    - reptation
+    - learning by computing
   authors:
     - name: Yanwei Wang
+      email: yanwei.wang@nu.edu.kz
       orcid: 0000-0002-8488-9833
+      url: https://research.nu.edu.kz/en/persons/yanwei-wang/
+      affiliations:
+        - Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University, Astana, Kazakhstan
   license:
     content: CC-BY-4.0
     code: MIT
-  github: ktwyw/rheology-complex-fluids
+  github: https://github.com/ktwyw/rheology-complex-fluids
+  numbering:
+    equation: false
+  exclude:
+    - README.md
+    - CHANGELOG.md
+    - CONTRIBUTING.md
+    - DATA_LICENSE.md
+    - _build/**
   toc:
     - file: docs/intro.md
-    - title: "Part I. Dilute suspensions"
+    - title: "Part I — Dilute Suspensions"
       children:
         - file: notebooks/part1_dilute_suspensions/01_einstein.ipynb
-        - file: solutions/part1_dilute_suspensions/01_solutions.ipynb
+          title: "01 · Einstein viscosity"
         - file: notebooks/part1_dilute_suspensions/02_gap.ipynb
-        - file: solutions/part1_dilute_suspensions/02_solutions.ipynb
+          title: "02 · Particles in a gap"
         - file: notebooks/part1_dilute_suspensions/03_jeffery.ipynb
-        - file: solutions/part1_dilute_suspensions/03_solutions.ipynb
+          title: "03 · Jeffery orbits"
         - file: notebooks/part1_dilute_suspensions/04_spheroid_stress.ipynb
-        - file: solutions/part1_dilute_suspensions/04_solutions.ipynb
+          title: "04 · Stress of spheroids"
         - file: notebooks/part1_dilute_suspensions/05_drops.ipynb
-        - file: solutions/part1_dilute_suspensions/05_solutions.ipynb
-    - title: "Part II. Concentrated and colloidal suspensions"
+          title: "05 · Emulsions & drops"
+    - title: "Part II — Concentrated & Colloidal"
       children:
         - file: notebooks/part2_concentrated_suspensions/06_forces.ipynb
-        - file: solutions/part2_concentrated_suspensions/06_solutions.ipynb
+          title: "06 · Forces & DLVO"
         - file: notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb
-        - file: solutions/part2_concentrated_suspensions/07_solutions.ipynb
+          title: "07 · Brownian hard spheres"
         - file: notebooks/part2_concentrated_suspensions/08_packing.ipynb
-        - file: solutions/part2_concentrated_suspensions/08_solutions.ipynb
+          title: "08 · Size distribution & packing"
         - file: notebooks/part2_concentrated_suspensions/09_colloids.ipynb
-        - file: solutions/part2_concentrated_suspensions/09_solutions.ipynb
+          title: "09 · Stable colloids"
         - file: notebooks/part2_concentrated_suspensions/10_flocs.ipynb
-        - file: solutions/part2_concentrated_suspensions/10_solutions.ipynb
-    - title: "Part III. Polymeric liquids"
+          title: "10 · Flocculated gels & yield"
+    - title: "Part III — Polymeric Liquids"
       children:
         - file: notebooks/part3_polymeric_liquids/11_coils.ipynb
-        - file: solutions/part3_polymeric_liquids/11_solutions.ipynb
+          title: "11 · Polymer coils"
         - file: notebooks/part3_polymeric_liquids/12_chains.ipynb
-        - file: solutions/part3_polymeric_liquids/12_solutions.ipynb
+          title: "12 · Dumbbells, Rouse & Zimm"
         - file: notebooks/part3_polymeric_liquids/13_reptation.ipynb
-        - file: solutions/part3_polymeric_liquids/13_solutions.ipynb
+          title: "13 · Tube & reptation"
         - file: notebooks/part3_polymeric_liquids/14_blends.ipynb
-        - file: solutions/part3_polymeric_liquids/14_solutions.ipynb
+          title: "14 · MWD & branching"
         - file: notebooks/part3_polymeric_liquids/15_temperature.ipynb
-        - file: solutions/part3_polymeric_liquids/15_solutions.ipynb
+          title: "15 · Time–temperature shifts"
         - file: notebooks/part3_polymeric_liquids/16_project.ipynb
+          title: "16 · Project: sample to die"
+    - title: "Worked Solutions"
+      children:
+        - file: solutions/part1_dilute_suspensions/01_solutions.ipynb
+          title: "Sol 01 · Einstein viscosity"
+        - file: solutions/part1_dilute_suspensions/02_solutions.ipynb
+          title: "Sol 02 · Particles in a gap"
+        - file: solutions/part1_dilute_suspensions/03_solutions.ipynb
+          title: "Sol 03 · Jeffery orbits"
+        - file: solutions/part1_dilute_suspensions/04_solutions.ipynb
+          title: "Sol 04 · Stress of spheroids"
+        - file: solutions/part1_dilute_suspensions/05_solutions.ipynb
+          title: "Sol 05 · Emulsions & drops"
+        - file: solutions/part2_concentrated_suspensions/06_solutions.ipynb
+          title: "Sol 06 · Forces & DLVO"
+        - file: solutions/part2_concentrated_suspensions/07_solutions.ipynb
+          title: "Sol 07 · Brownian hard spheres"
+        - file: solutions/part2_concentrated_suspensions/08_solutions.ipynb
+          title: "Sol 08 · Size distribution & packing"
+        - file: solutions/part2_concentrated_suspensions/09_solutions.ipynb
+          title: "Sol 09 · Stable colloids"
+        - file: solutions/part2_concentrated_suspensions/10_solutions.ipynb
+          title: "Sol 10 · Flocculated gels & yield"
+        - file: solutions/part3_polymeric_liquids/11_solutions.ipynb
+          title: "Sol 11 · Polymer coils"
+        - file: solutions/part3_polymeric_liquids/12_solutions.ipynb
+          title: "Sol 12 · Dumbbells, Rouse & Zimm"
+        - file: solutions/part3_polymeric_liquids/13_solutions.ipynb
+          title: "Sol 13 · Tube & reptation"
+        - file: solutions/part3_polymeric_liquids/14_solutions.ipynb
+          title: "Sol 14 · MWD & branching"
+        - file: solutions/part3_polymeric_liquids/15_solutions.ipynb
+          title: "Sol 15 · Time–temperature shifts"
         - file: solutions/part3_polymeric_liquids/16_solutions.ipynb
-    - file: docs/notation.md
-    - file: docs/errata_check.md
-    - file: docs/references.md
+          title: "Sol 16 · Project: sample to die"
+    - title: "Appendices"
+      children:
+        - file: docs/notation.md
+          title: "Notation"
+        - file: docs/errata_check.md
+          title: "Independent checks"
+        - file: docs/references.md
+          title: "References"
 site:
   template: book-theme
   options:
     logo_text: Rheology of Complex Fluids by Computing
+    style: docs/custom.css

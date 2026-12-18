@@ -96,7 +96,7 @@ def test_arm_retraction():
     assert bl.first_passage_time(1.0, Za)[0] == pytest.approx(asym, rel=0.04)
     rng = np.random.default_rng(1)
     m, e = bl.first_passage_simulation(0.5, 2.0, 3000, 1e-4, rng)
-    assert m == pytest.approx(bl.first_passage_time(0.5, 2.0)[0], rel=0.08)
+    assert e > 0 and m == pytest.approx(bl.first_passage_time(0.5, 2.0)[0], rel=0.08)
     eta, J, tmax = bl.star_viscosity(6.0, True)
     assert 0 < eta < tmax and J > 1.2
     assert bl.star_relaxation(0.0, 6.0, True)[0] == pytest.approx(1.0)

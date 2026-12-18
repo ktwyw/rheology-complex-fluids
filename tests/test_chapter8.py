@@ -27,7 +27,8 @@ def test_random_close_packing_equal_spheres():
     assert 0.60 < o["phi"] < 0.66
     x, rad = o["x"], o["radii"]
     iu = np.triu_indices(100, 1)
-    d = x[iu[0]] - x[iu[1]]; d -= np.round(d)
+    d = x[iu[0]] - x[iu[1]]
+    d -= np.round(d)
     gap = np.sqrt((d * d).sum(axis=1)) - (rad[iu[0]] + rad[iu[1]])
     assert gap.min() > -1e-9
     assert 5.0 < pk.coordination(x, rad, tol=0.02) < 8.0

@@ -40,8 +40,12 @@ def wlf_change_reference(C1, C2, T_ref, T_new):
 
 def wlf_activation_energy(T, T_ref, C1, C2):
     """Apparent activation energy R d ln(a_T)/d(1/T) (J/mol): 2.303 R C1 C2 T^2 / (C2 + T - T_ref)^2."""
+    T_in = T
     T = np.asarray(T, float)
-    return LN10 * R_GAS * C1 * C2 * T**2 / (C2 + T - T_ref) ** 2
+    if np.any(C2 + T - T_ref <= 0):
+        raise ValueError("temperature at or below the Vogel temperature T_ref - C2")
+    out = LN10 * R_GAS * C1 * C2 * T**2 / (C2 + T - T_ref) ** 2
+    return float(out) if np.ndim(T_in) == 0 else out
 
 
 def vogel_temperature(T_ref, C2):
@@ -101,6 +105,10 @@ def best_shift(xa, ya_list, xb, yb_list, search=(-4.0, 4.0), step=0.01, min_over
     of the ordinates (lists of arrays, e.g. log G' and log G'') over the range where b, moved to xb + s, overlaps
     a by at least min_overlap decades.  xa and xb are increasing arrays of log10 frequency.  A grid search is
     refined by a parabola through the three best points.  Returns (s, mismatch)."""
+    xa = np.asarray(xa, float)
+    xb = np.asarray(xb, float)
+    ya_list = [np.asarray(ya, float) for ya in ya_list]
+    yb_list = [np.asarray(yb, float) for yb in yb_list]
     grid = np.arange(search[0], search[1] + step / 2, step)
     val = np.array([_mismatch(xa, ya_list, xb, yb_list, s, min_overlap) for s in grid])
     if not np.isfinite(val).any():
@@ -128,9 +136,14 @@ def master_curve(log_omega, log_moduli, ref, vertical=None, min_overlap=0.5):
     for order in (range(ref + 1, n), range(ref - 1, -1, -1)):
         prev = ref
         for k in order:
-            xa = np.asarray(log_omega[prev], float) + shift[prev]
-            s, m = best_shift(xa, y[prev], np.asarray(log_omega[k], float), y[k], min_overlap=min_overlap)
-            shift[k], miss[k] = s, m
+            ds, m = best_shift(
+                np.asarray(log_omega[prev], float),
+                y[prev],
+                np.asarray(log_omega[k], float),
+                y[k],
+                min_overlap=min_overlap,
+            )
+            shift[k], miss[k] = shift[prev] + ds, m
             prev = k
     return shift, miss
 
@@ -140,6 +153,8 @@ def fit_wlf(T, log_aT, T_ref):
     (the reference temperature itself is left out).  Returns (C1, C2)."""
     T, la = np.asarray(T, float), np.asarray(log_aT, float)
     m = np.abs(T - T_ref) > 1e-9
+    if m.sum() < 2 or np.any(la[m] == 0):
+        raise ValueError("need at least two non-reference temperatures with non-zero shift log_aT")
     slope, intercept = np.polyfit(T[m] - T_ref, (T[m] - T_ref) / la[m], 1)
     C1 = -1 / slope
     return float(C1), float(-intercept * C1)

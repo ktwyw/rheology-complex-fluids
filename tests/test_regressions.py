@@ -1,0 +1,332 @@
+"""Regression tests for numerical stability, edge cases, pure-NumPy isolation, and full API coverage."""
+
+from __future__ import annotations
+
+import matplotlib
+import matplotlib.pyplot as plt
+import numpy as np
+import pytest
+
+import rheocomplex
+from rheocomplex import blends as bl
+from rheocomplex import chains as ch
+from rheocomplex import coils as co
+from rheocomplex import colloids as cl
+from rheocomplex import drops as dr
+from rheocomplex import einstein as ein
+from rheocomplex import flocs as fl
+from rheocomplex import forces as fo
+from rheocomplex import gap as gp
+from rheocomplex import hardspheres as hs
+from rheocomplex import jeffery as jf
+from rheocomplex import packing as pk
+from rheocomplex import plotting as pl
+from rheocomplex import reference as ref
+from rheocomplex import reptation as rp
+from rheocomplex import sample as sm
+from rheocomplex import spheroid_stress as ss
+from rheocomplex import temperature as tp
+
+
+def test_package_lazy_submodules_and_exports():
+    assert rheocomplex.__version__ == "1.1.0"
+    assert rheocomplex.plotting is pl
+    assert rheocomplex.reference is ref
+    with pytest.raises(AttributeError):
+        _ = rheocomplex.nonexistent_submodule
+    assert "chain_stiffness_numerical" in ref.__all__
+    assert "capillary_pressure_drop" in sm.__all__
+
+
+def test_einstein_traction_disturbance_and_negative_shear_reynolds():
+    E = np.diag([1.0, -0.5, -0.5])
+    pts = ref.sphere_points(80)
+    assert np.allclose(ein.disturbance_velocity(pts, E, a=1.0), -pts @ E.T, atol=1e-13)
+    # Quadrature of surface traction moment reproduces the exact stresslet (20 pi / 3) E
+    mu, wmu = np.polynomial.legendre.leggauss(32)
+    ph = np.linspace(0.0, 2.0 * np.pi, 64, endpoint=False)
+    MU, PH = np.meshgrid(mu, ph, indexing="ij")
+    s_th = np.sqrt(1.0 - MU**2)
+    n_grid = np.c_[(s_th * np.cos(PH)).ravel(), (s_th * np.sin(PH)).ravel(), MU.ravel()]
+    w_grid = (wmu[:, None] * np.full(len(ph), 2.0 * np.pi / len(ph))[None, :]).ravel()
+    f = ein.surface_traction(n_grid, E, eta=1.5)
+    nf = np.einsum("k,ki,kj->ij", w_grid, n_grid, f)
+    S_num = 0.5 * (nf + nf.T) - np.trace(nf) / 3.0 * np.eye(3)
+    assert S_num == pytest.approx(ein.stresslet(E, eta=1.5, a=1.0), rel=1e-12)
+
+    # Reversed shear rate must still yield positive particle Reynolds number and flag high inertia
+    assert ein.particle_reynolds(1000.0, -1000.0, 1e-5, 1e-3) == pytest.approx(0.1)
+    win = ein.dilute_window(50e-6, 1e-2, 0.05, 1000.0, 1000.0, 1e-3, -1e5, 10.0)
+    assert win["Re_p"] == pytest.approx(250.0) and not win["Re_ok"] and not win["ok"]
+    with pytest.raises(ValueError):
+        ein.disturbance_pressure([[0.2, 0.0, 0.0]], E, a=1.0)
+    with pytest.raises(ValueError):
+        ein.surface_traction([[2.0, 0.0, 0.0]], E)
+
+
+def test_gap_negative_peclet_creaming_and_t0_save():
+    y = np.array([0.0, 0.5, 1.0])
+    prof = gp.steady_settling_profile(y, 1.0, -1000.0)
+    assert np.all(np.isfinite(prof))
+    assert prof[-1] == pytest.approx(1000.0, rel=1e-12) and prof[0] == 0.0
+
+    gprof = gp.gaussian_profile(y, 1.0, -1000.0)
+    assert np.all(np.isfinite(gprof)) and gprof[0] == pytest.approx(gprof[-1]) and gprof[1] == 0.0
+
+    c0 = np.linspace(0.5, 1.5, 20)
+    _, _, saved = gp.solve_transport(c0, 1.0, 0.0, 1.0, 0.1, 0.01, save_times=[0.0, 0.05, 0.1])
+    assert len(saved) == 3 and np.allclose(saved[0], c0)
+
+    with pytest.raises(ValueError):
+        gp.radius_for_peclet(-1.0, 1e-3, 50.0, 1e-3)
+    with pytest.raises(ValueError):
+        gp.radius_for_peclet(1.0, 1e-3, 0.0, 1e-3)
+
+
+def test_jeffery_continuous_lift_friction_monotonicity_and_sde():
+    # Scalar, 2-point array, and dense array must give identical continuous angle after multiple orbits
+    dense = jf.phi_planar(np.linspace(0.0, 25.0, 1000), 3.0, 1.0)[-1]
+    sparse = jf.phi_planar(np.array([0.0, 25.0]), 3.0, 1.0)[-1]
+    scalar = jf.phi_planar(25.0, 3.0, 1.0)
+    assert scalar == pytest.approx(dense, abs=1e-12)
+    assert sparse == pytest.approx(dense, abs=1e-12)
+
+    # Time fraction across phi = pi (180 deg) must match interval around phi = 0 and never be negative
+    f_zero = jf.time_fraction(5.0, np.radians(-10.0), np.radians(10.0))
+    f_pi = jf.time_fraction(5.0, np.radians(170.0), np.radians(190.0))
+    assert f_pi == pytest.approx(f_zero, rel=1e-12) and f_pi > 0.0
+    assert jf.time_fraction(5.0, 0.5 * np.pi, 1.5 * np.pi) == pytest.approx(1.0, rel=1e-12)
+
+    # Perrin rotational friction must increase strictly monotonically across the near-sphere threshold
+    a_vals = np.linspace(0.995, 1.005, 101)
+    zetas = np.array([jf.rotational_friction(a, 1.0, 1.0) for a in a_vals])
+    assert np.all(np.diff(zetas) > 0)
+    eps = 1e-4
+    slope = (jf.rotational_friction(1.0 + eps, 1.0, 1.0) - jf.rotational_friction(1.0 - eps, 1.0, 1.0)) / (
+        2 * eps * 8 * np.pi
+    )
+    assert slope == pytest.approx(1.2, rel=1e-6)
+
+    # Direct verification of 3D and planar Brownian SDE simulators
+    avg_3d, axes_3d = jf.simulate_orientations(3.0, 0.4, n=8000, dt=5e-3, t_end=1.5, t_avg=0.5, planar=False, seed=7)
+    assert axes_3d.shape == (8000, 3)
+    assert avg_3d[0] == pytest.approx(jf.low_pe_e1e2(3.0, 0.4), abs=0.012)
+    avg_2d, phi_2d = jf.simulate_orientations(3.0, 1.0, n=6000, dt=5e-3, t_end=1.5, t_avg=0.5, planar=True, seed=7)
+    assert phi_2d.shape == (6000,) and avg_2d[3] == 0.0 and avg_2d[0] > 0.0
+    with pytest.raises(ValueError):
+        jf.simulate_orientations(3.0, 1.0, t_end=1.0, t_avg=1.0)
+
+
+def test_spheroid_einstein_minimum_and_extreme_slender_limits():
+    # Exact Einstein sphere minimum: [eta]_0(r) > 2.5 for all r != 1, even at r = 1 +/- 1e-6
+    for delta in (-1e-5, -1e-6, 1e-6, 1e-5):
+        assert ss.low_pe_viscosity(1.0 + delta) > 2.5
+    # Extreme slender aspect ratios up to r = 1e9 must never return NaN or lose C -> 2
+    for r in (1e5, 1e7, 1e9):
+        rf = ss.resistance_functions(r)
+        assert all(np.isfinite(v) for v in rf.values())
+        A, B, C, F = ss.stress_coefficients(r)
+        assert C == pytest.approx(2.0, rel=1e-5)
+        assert A == pytest.approx(r**2 / (4.0 * (np.log(2.0 * r) - 1.5)), rel=1e-3)
+        assert F == pytest.approx(3.0 * r**2 / (np.log(2.0 * r) - 0.5), rel=1e-3)
+        assert abs(B) < 1e-3
+
+    # Slender-rod asymptotic helpers and MFS rotation-stresslet verification
+    assert ss.rod_viscosity_low_pe(50.0) == pytest.approx(ss.low_pe_viscosity(50.0), rel=5e-3)
+    lim_ext, lim_comp = ss.rod_extension_limits(100.0)
+    ex_ext, ex_comp = ss.aligned_limits_extension(100.0)
+    assert lim_ext == pytest.approx(ex_ext, rel=5e-3)
+    assert lim_comp == pytest.approx(ex_comp, rel=1e-2)
+    with pytest.raises(ValueError):
+        ss.rod_viscosity_low_pe(1.5)
+
+    S_rot, res = ref.mfs_spheroid_rotation_stresslet(
+        2.0, 1.0, np.array([1.0, 0.0, 0.0]), np.array([0.0, 0.0, 1.0]), n_src=300, n_bdy=600
+    )
+    assert res < 1e-3
+    # Kim & Karrila coupling stresslet S_12 for unit rotation omega_3 along e = e_1 equals 4 pi eta a^3 Y^H
+    assert abs(S_rot[0, 1]) == pytest.approx(4.0 * np.pi * 8.0 * ss.resistance_functions(2.0)["YH"], rel=1e-4)
+
+
+def test_drops_pressures_overflow_and_zero_ca():
+    E = np.diag([1.0, -0.5, -0.5])
+    x_out = np.array([[2.0, 0.5, -0.5]])
+    x_in = np.array([[0.3, -0.2, 0.4]])
+    h = 1e-5
+    p = 2.5
+    # Verify Stokes momentum equation nabla^2 u = (1/eta) nabla p inside and outside the drop
+    lap_out = sum(
+        (dr.velocity_outside(x_out + h * np.eye(3)[j], E, p) - 2 * dr.velocity_outside(x_out, E, p) + dr.velocity_outside(x_out - h * np.eye(3)[j], E, p)) / h**2
+        for j in range(3)
+    )
+    grad_p_out = np.array([
+        (dr.pressure_outside(x_out + h * np.eye(3)[j], E, p)[0] - dr.pressure_outside(x_out - h * np.eye(3)[j], E, p)[0]) / (2 * h)
+        for j in range(3)
+    ])
+    assert np.allclose(lap_out[0], grad_p_out, atol=1e-4)
+
+    lap_in = sum(
+        (dr.velocity_inside(x_in + h * np.eye(3)[j], E, p) - 2 * dr.velocity_inside(x_in, E, p) + dr.velocity_inside(x_in - h * np.eye(3)[j], E, p)) / h**2
+        for j in range(3)
+    )
+    grad_p_in = np.array([
+        (dr.pressure_inside(x_in + h * np.eye(3)[j], E, p)[0] - dr.pressure_inside(x_in - h * np.eye(3)[j], E, p)[0]) / (2 * h)
+        for j in range(3)
+    ])
+    assert np.allclose(p * lap_in[0], grad_p_in, atol=1e-4)
+
+    assert dr.cox_deformation(0.0, 1.0) == 0.0
+    assert dr.cox_deformation(0.2, 1e200) == pytest.approx(5.0 / (4.0 * 1e200), rel=1e-6)
+    assert dr.psi1_coefficient(1e200) == pytest.approx(361.0 / 40.0, rel=1e-12)
+    assert np.isfinite(dr.relaxation_factor(1e200))
+    assert dr.taylor_deformation(-0.1, 1.0) == pytest.approx(dr.taylor_deformation(0.1, 1.0))
+    assert dr.capillary_number(10.0, 1e-6, 1e-3, 0.02) == pytest.approx(5e-7)
+    assert dr.critical_capillary_taylor(0.0) == pytest.approx(0.5)
+
+
+def test_forces_hamaker_far_sign_pb_large_gap_zero_potential_and_high_barrier():
+    # Dispersion energy must remain strictly negative and match -(16/9) A (a/R)^6 even at H/a = 1e5
+    H, a, A = 1e-2, 1e-7, 1e-20
+    assert fo.hamaker_spheres(H, a, A) == pytest.approx(fo.hamaker_far(H, a, A), rel=1e-4)
+    assert fo.hamaker_spheres(H, a, A) < 0.0
+
+    # Zero surface potential must give 0 double-layer energy across all models including nonlinear PB
+    assert np.allclose(fo.double_layer_pb([1e-9, 5e-9], 100e-9, 0.0, 1e8), 0.0)
+    assert fo.double_layer_weak_overlap(5e-9, 100e-9, 0.0, 1e8) == 0.0
+
+    # PB mid-plane potential and pressure at large and tiny dimensionless gaps
+    assert fo.pb_midplane(2.0, 100.0) == pytest.approx(8.0 * np.tanh(0.5) * np.exp(-50.0), rel=1e-12)
+    assert fo.pb_midplane(2.0, 1e-9) == pytest.approx(2.0 - 0.125 * 1e-18 * np.sinh(2.0), rel=1e-12)
+    assert fo.pb_pressure(1.5, 2.0) == pytest.approx(2.0 * (np.cosh(fo.pb_midplane(1.5, 2.0)) - 1.0))
+
+    # High DLVO barrier (> 710 k_B T) must return +inf cleanly without overflow RuntimeWarning
+    W = fo.stability_ratio(1e-6, 1e-21, 0.08, 1e-4)
+    assert np.isinf(W) and W > 0
+
+
+def test_hardspheres_packing_colloids_and_flocs_edge_cases():
+    # Citardauq quadratic formula preserves eta0 down to arbitrarily small Pe
+    for pe in (1e-12, 1e-16, 1e-20, 1e-30):
+        expected_eta = 12.0 - 12.0 * (12.0 - 8.7) * (pe / 0.04)
+        assert hs.viscosity_at_rate(pe, 12.0, 8.7, 0.04) == pytest.approx(expected_eta, rel=1e-14)
+    with pytest.raises(ValueError):
+        hs.viscosity_at_rate(-0.1, 12.0, 8.7, 0.04)
+    with pytest.raises(ValueError):
+        hs.carnahan_starling(1.0)
+    with pytest.raises(ValueError):
+        hs.brownian_dynamics(steps=100, equil=100)
+
+    # Bimodal viscosity supports 1D array phi with scalar xi
+    etas = pk.bimodal_viscosity(np.array([0.3, 0.5]), 0.27)
+    assert etas.shape == (2,) and etas[1] > etas[0] > 1.0
+
+    # Colloids zero-potential and zero-shear limits
+    kap = fo.kappa(1e-3)
+    assert cl.alpha(100e-9, 0.0, kap) == 0.0
+    assert cl.closest_approach(100e-9, 0.0, kap) == pytest.approx(200e-9)
+    assert cl.closest_approach_two_step(100e-9, 0.0, kap) == pytest.approx(200e-9)
+    assert np.isinf(cl.closest_approach_in_shear(100e-9, 0.03, kap, 1e-3, rate=0.0))
+    # Small positive rate whose separation exceeds 2a + 200/kap
+    r_low = cl.closest_approach_in_shear(100e-9, 0.03, kap, 1e-3, rate=1e-100)
+    assert r_low > 200e-9 + 200.0 / kap
+
+    # Flocs scalar pair_count, collinear chain_stiffness, radius_of_gyration, and RLCA
+    pts = np.array([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]])
+    assert fl.radius_of_gyration(pts) == pytest.approx(0.5)
+    assert fl.pair_count(pts, 10.0, 1.5) == pytest.approx(1.0)
+    straight = np.c_[np.arange(5.0), np.zeros(5)]
+    assert np.isinf(fl.chain_stiffness(straight, [1.0, 0.0]))
+    assert fl.structure_stress(2.0, 0.5, 10.0, 0.1, 1.0) == pytest.approx(5.0 + 1.2)
+    rlca = fl.cluster_cluster_aggregation(N=120, phi=0.04, seed=2, sticking_probability=0.2)
+    assert sum(len(c) for c in rlca["clusters"]) == 120
+
+
+def test_part3_coils_chains_reptation_blends_temperature_and_sample_regressions():
+    rng = np.random.default_rng(4)
+    # Coils: n = 0, rigid-rod 180 deg, c = 0 semidilute size, block_error validation
+    assert co.r2_fixed_angle(0) == 0.0
+    assert np.allclose(co.r2_fixed_angle([0, 1, 2], 180.0, bond=1.5), 2.25 * np.array([0.0, 1.0, 4.0]))
+    assert co.fixed_angle_chain(0, 5, rng).shape == (5, 3)
+    assert co.semidilute_size(0.0, 0.01, 1.5) == pytest.approx(2.25)
+    with pytest.raises(ValueError):
+        co.block_error(np.ones(10), blocks=20)
+
+    # Chains: compression singularity Wi <= -1 and cancellation-free array startup
+    with pytest.raises(ValueError):
+        ch.extension_viscosity(-1.0)
+    with pytest.raises(ValueError):
+        ch.extension_viscosity(-1.5)
+    c11, c22 = ch.extension_startup(2.0, np.array([-1.0, 0.5]), lam=1.0)
+    assert c22[0] == pytest.approx(3.0, rel=1e-12)
+    assert c11[1] == pytest.approx(3.0, rel=1e-12)
+
+    # Reptation: damping_function(0) == 1, uniaxial compression plateau -2.5, exact lambda=10 strain measure, N=2 reptons
+    assert rp.damping_function([0.0, 1e-7]) == pytest.approx([1.0, 1.0 - (5.0 / 21.0) * 1e-14], rel=1e-13)
+    assert rp.steady_extension_stress([-1e5])[0] == pytest.approx(-2.5, abs=5e-3)
+    assert -2.5 < rp.steady_extension_stress([-1000.0])[0] < -2.44
+    lam = 10.0
+    s3 = np.sqrt(lam**3 - 1.0)
+    exact_q = 2.5 * (3.0 * lam**3 / (lam**3 - 1.0) * (1.0 - np.arctan(s3) / s3) - 1.0)
+    assert rp.extension_strain_measure([lam], n=32)[0] == pytest.approx(exact_q, rel=1e-11)
+    rep2 = rp.repton_chains(2, 50, 20, rng)
+    assert rep2["survival"][0] == 1.0
+    with pytest.raises(ValueError):
+        rp.viscosity_exponent(2.0)
+
+    # Blends: omega = 0 complex viscosity, list integrate_relaxation, dispersity < 1 guard
+    assert bl.complex_viscosity([0.0], [1.5, 0.5], [2.0, 4.0])[0] == pytest.approx(5.0, rel=1e-14)
+    eta_list, j_list = bl.integrate_relaxation([0.0, 1.0, 2.0], [1.0, np.exp(-1.0), np.exp(-2.0)])
+    assert eta_list > 0 and j_list > 0
+    with pytest.raises(ValueError):
+        bl.lognormal_fractions(100.0, 0.8)
+
+    # Temperature: cumulative shift > 4 decades, Vogel guard in wlf_activation_energy, Python list best_shift
+    lw = [np.linspace(-1.0, 2.0, 31) for _ in range(6)]
+    true_s = np.array([0.0, -1.0, -2.0, -3.0, -4.0, -5.0])
+    f = lambda u: -0.5 * u**2 + u
+    lg = [[f(w + s)] for w, s in zip(lw, true_s)]
+    shifts, miss = tp.master_curve(lw, lg, ref=0)
+    assert shifts == pytest.approx(true_s, abs=5e-3) and np.max(miss) < 1e-4
+    s_list, _ = tp.best_shift([0.0, 1.0, 2.0, 3.0], [[0.0, 1.0, 4.0, 9.0]], [-1.0, 0.0, 1.0, 2.0], [[0.0, 1.0, 4.0, 9.0]])
+    assert s_list == pytest.approx(1.0, abs=1e-2)
+    with pytest.raises(ValueError):
+        tp.wlf_activation_energy(300.0, 373.0, 13.7, 50.0)
+
+    # Sample: rate = 0 flow_curve and low-Q / low-wall_stress Hagen-Poiseuille capillary exactness
+    assert sm.flow_curve(0.0, [1e5], [2.0])[0] == pytest.approx(2e5, rel=1e-14)
+    R, L_cap, eta_const, Q_tiny = 1e-3, 0.02, 100.0, 1e-16
+    dp, rw, ra = sm.capillary_pressure_drop(Q_tiny, R, L_cap, lambda r: eta_const)
+    assert dp == pytest.approx(8.0 * eta_const * L_cap * Q_tiny / (np.pi * R**4), rel=1e-3)
+    assert rw == pytest.approx(ra, rel=1e-3)
+    Q_low, rw_low = sm.capillary_flow_rate(1e-6, R, lambda r: eta_const)
+    assert rw_low == pytest.approx(1e-8, rel=1e-5)
+    assert Q_low == pytest.approx(np.pi * R**3 * rw_low / 4.0, rel=1e-3)
+
+
+def test_plotting_style_helpers_and_validation():
+    assert "josey2024" in matplotlib.colormaps
+    assert "josey2024_r" in matplotlib.colormaps
+    assert len(pl.palette(5)) == 5 and len(pl.palette(9)) == 9
+    with pytest.raises(ValueError):
+        pl.palette(0)
+    with pytest.raises(ValueError):
+        pl.palette(True)
+
+    pl.use_style()
+    assert matplotlib.rcParams["figure.dpi"] == 180
+    fig, axes = pl.figure(1, 2)
+    t_bot = pl.panel_label(axes[0], "(a)", x=0.04, y=0.07)
+    t_rt = pl.panel_label(axes[1], "(b)", x=0.95, y=0.95)
+    assert t_bot.get_va() == "bottom" and t_bot.get_ha() == "left"
+    assert t_rt.get_ha() == "right" and t_rt.get_va() == "top"
+    axes[0].set_xscale("log")
+    axes[0].set_yscale("log")
+    pl.slope_triangle(axes[0], 1.0, 1.0, -2.0, label="slope -2")
+    with pytest.raises(ValueError):
+        pl.slope_triangle(axes[0], -1.0, 1.0, 1.0)
+    plt.close(fig)
+
+    with pytest.raises(ValueError):
+        pl.figure(1, 3)
+    with pytest.raises(ValueError):
+        pl.figure(True, 1)

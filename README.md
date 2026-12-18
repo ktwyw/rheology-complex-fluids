@@ -2,92 +2,72 @@
 
 # Rheology of Complex Fluids by Computing
 
-**Where the viscosity of a suspension or a polymer solution comes from, and how far the simple laws can be trusted: learned by computing.**
+**Where the viscosity and viscoelasticity of suspensions, emulsions, and polymeric liquids come from, and the physical regimes over which each law applies — learned by computing in 32 executed Jupyter notebooks.**
 
 [![tests](https://github.com/ktwyw/rheology-complex-fluids/actions/workflows/tests.yml/badge.svg)](https://github.com/ktwyw/rheology-complex-fluids/actions/workflows/tests.yml)
 [![book](https://github.com/ktwyw/rheology-complex-fluids/actions/workflows/book.yml/badge.svg)](https://ktwyw.github.io/rheology-complex-fluids/)
-[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
-[![Notebooks](https://img.shields.io/badge/notebooks-32%20executed-brightgreen.svg)](#whats-inside)
-[![Code: MIT](https://img.shields.io/badge/code-MIT-green.svg)](LICENSE)
-[![Text: CC BY 4.0](https://img.shields.io/badge/text-CC%20BY%204.0-lightgrey.svg)](DATA_LICENSE.md)
+[![Python](https://img.shields.io/badge/python-3.10%20%7C%203.11%20%7C%203.12%20%7C%203.13%20%7C%203.14-blue)](pyproject.toml)
+[![executed notebooks](https://img.shields.io/badge/executed%20notebooks-32-orange)](#whats-inside)
+[![code: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE)
+[![text: CC BY 4.0](https://img.shields.io/badge/text-CC%20BY%204.0-lightgrey)](DATA_LICENSE.md)
 
-<img src="docs/images/ch01_fig1.png" width="640" alt="Flow about a rigid sphere in extension and decay of the disturbance">
+<a href="docs/images/tube_reptation_escape.gif"><img src="docs/images/tube_reptation_escape.gif" width="820" alt="Entangled polymer chain reptating out of its confining tube alongside monodisperse and double-reptation stress relaxation"></a>
 
-*Chapter 1: streamlines about a rigid sphere in uniaxial extension (left) and the decay of the disturbance velocity with the distance from the sphere (right).*
+<p><em>Part III in motion (Chapters 13–14): an entangled polymer chain slides by curvilinear Brownian diffusion out of the confining tube formed by surrounding chains, relaxing stress from its escaped ends (left, cobalt) while the unvisited core μ(t) (crimson) sets the stress relaxation modulus G(t)/G<sub>N</sub><sup>0</sup> — contrasting monodisperse Doi–Edwards reptation against Tsenoglou–des Cloizeaux double reptation in a binary melt blend (right) (<code>scripts/make_animations.py</code>).</em></p>
 
 </div>
 
-Suspensions, emulsions and polymer solutions are the complex fluids of everyday engineering, and their rheology is
-explained by what the particles or the molecules do in a flow. This repository teaches that explanation by computing it.
-Each chapter derives one result, computes it and checks it against something independent. It contains
-**Part I: 5 chapters on dilute suspensions** (the Einstein viscosity, where particles go in a gap, Jeffery
-orbits, the stress of spheroids, emulsions and drops), **Part II: 5 chapters on concentrated and colloidal
-suspensions** (forces between particles, Brownian hard spheres, mixtures of sizes and maximum packing, stable
-colloids, flocculated gels), **Part III: 6 chapters on polymeric liquids** (the size of coils and the intrinsic
-viscosity, the dumbbell and the Rouse and Zimm chains, the tube and reptation, molecular weight distribution
-and branching, temperature and time–temperature superposition, and a closing project that carries one sample
-from its distribution to its flow curve), **worked solutions to all 64 exercises** in
-[`solutions/`](solutions), a small tested Python package (**`rheocomplex`**, with NumPy as the only
-dependency of its core), a [list of textbook statements that were re-derived or tested](docs/errata_check.md),
-and a list of **[suggested references](docs/references.md)**. All 32 notebooks are stored executed.
+Suspensions, emulsions, and polymer solutions and melts are the complex fluids of everyday engineering, and their rheology emerges directly from what particles, deformable drops, colloidal networks, and macromolecules do in a flow. This book teaches that physics by deriving each model, computing it with **`rheocomplex`** (a compact Python package whose 16-module physics core requires **NumPy alone**), and checking every single prediction against an independent reference solution. All **16 chapters** and **16 worked-solution notebooks** (64 exercises) are stored executed at 180 DPI with the Josey et al. (2024) scientific palette, paired with [Notation](docs/notation.md), [Independent checks of textbook statements](docs/errata_check.md), and [References](docs/references.md).
 
-> **Based on.** This project is based primarily on the textbook by Professor Christopher W. Macosko,
-> *Rheology: Principles, Measurements, and Applications* (Wiley-VCH, New York, 1994;
-> ISBN 978-0-471-18575-8): see the [author's page on the book](https://macosko.cems.umn.edu/macosko-textbooks) and the
-> [publisher's page](https://www.wiley.com/en-us/shop/polymer-science-technology-general/rheology-principles-measurements-and-applications-p-9780471185758).
-> The chapters here follow the book's Chapter 10 on the rheology of suspensions (by Professor Jan Mewis and
-> Professor C. W. Macosko) and its Chapter 11 on the rheology of polymeric liquids (by Professor Matthew Tirrell),
-> and are meant to be read with the book at hand. No text, figure or table of the book is reproduced; the
-> derivations, the code and the figures were made for this repository, and any errors in them are its own. The project is independent
-> and is not affiliated with or endorsed by the authors of the book or the publisher.
+> **Based on.** This project is based primarily on Professor Christopher W. Macosko's classic textbook *Rheology: Principles, Measurements, and Applications* (Wiley-VCH, New York, 1994; ISBN 978-0-471-18575-8; [author's page](https://macosko.cems.umn.edu/macosko-textbooks), [publisher's page](https://www.wiley.com/en-us/shop/polymer-science-technology-general/rheology-principles-measurements-and-applications-p-9780471185758)). The 16 chapters follow its Chapter 10 on suspension rheology (by Professor Jan Mewis and Professor C. W. Macosko) and its Chapter 11 on polymeric liquids (by Professor Matthew Tirrell), and are meant to be read alongside the textbook. No text, figure, or table of the book is reproduced; all derivations, code, and figures were written independently for this repository, which is not affiliated with or endorsed by the authors or the publisher.
 
 ## Start in 60 seconds
 
 ```bash
-git clone https://github.com/ktwyw/rheology-complex-fluids
+git clone https://github.com/ktwyw/rheology-complex-fluids.git
 cd rheology-complex-fluids
-pip install -e ".[book]"
+pip install -e ".[notebooks]"
 jupyter lab notebooks/part1_dilute_suspensions/01_einstein.ipynb
 ```
 
+Or browse all 32 executed notebooks directly on the [live Jupyter Book site](https://ktwyw.github.io/rheology-complex-fluids/), or launch any chapter in Google Colab via its top-of-page badge.
+
 ## Status
 
-Version 1.0.0 is the complete book: 16 chapters with their solutions. Part I covers dilute suspensions and emulsions, Part II concentrated and colloidal suspensions, and Part III polymeric liquids, from the single coil to the flow curve of a melt.
-
-## Why this book?
-
-The textbook laws of complex fluids are short formulas with long assumptions. Here every result is derived, computed and compared with an independent solution: a closed form, a numerical solution of the flow, a convergence study or a simulation. Statements that were tested are logged in [docs/errata_check.md](docs/errata_check.md).
+Complete (release `1.1.0`): all 16 chapter notebooks and 16 worked-solution notebooks (64 exercises) are executed in fresh kernels at 180 DPI and verified against independent analytical, boundary-element Stokes (MFS), finite-difference, finite-volume, Brownian dynamics, and Monte Carlo checks.
 
 ## What the checks show
 
-![checks](docs/images/ch01_fig3.png)
+[<img src="docs/images/ch01_fig3.png" width="720" alt="Chapter 1 verification suite: Stokes MFS convergence in pure strain and simple shear, settling start-up with added mass, and intrinsic-viscosity extrapolation">](docs/images/ch01_fig3.png)
 
-| Check | Model | Reference | Agreement |
+*Chapter 1 verification suite: exponential convergence of the Stokeslet fundamental-solutions solver for the sphere stresslet, velocity field, and torque-free rotation in simple shear, added-mass settling start-up, and finite-concentration bias when extracting intrinsic viscosity.*
+
+| Check | Model | Independent Reference | Agreement |
 |---|---|---|---|
 | Stresslet of a sphere in strain (Ch. 1) | closed Stokes solution, $\tfrac{20\pi}{3}\eta a^3\mathbf E$ | method of fundamental solutions (50 to 400 Stokeslets) | $4\times10^{-3}$ to $6\times10^{-10}$ |
-| Rotation of a sphere in simple shear (Ch. 1) | half the vorticity; same stresslet as the pure strain | method of fundamental solutions with zero torque | $2\times10^{-11}$ (400 Stokeslets) |
+| Rotation of a sphere in simple shear (Ch. 1) | half the vorticity; same stresslet as pure strain | method of fundamental solutions with zero torque | $2\times10^{-11}$ (400 Stokeslets) |
 | Einstein coefficient 5/2 (Ch. 1) | $\tfrac{3}{4\pi}\cdot\tfrac{20\pi}{3}\cdot\tfrac12$ | quadrature of the surface traction | $4\times10^{-14}$ |
-| Settling and start-up (Ch. 1) | Stokes speed, relaxation time $1.7\ \mu$s for the glass beads | equation of motion with added mass | $3\times10^{-10}$ |
+| Settling and start-up (Ch. 1) | Stokes speed, relaxation time 1.7 μs for the glass beads | equation of motion with added mass | $3\times10^{-10}$ |
 | Steady settling profile (Ch. 2) | exponential profile, Eq. (2.4) | finite-volume solution, 25 to 400 cells | second order, $6\times10^{-5}$ on 400 cells |
 | Relaxation to the steady profile (Ch. 2) | $\tau = (h^2/D)/(\mathrm{Pe}^2/4+\pi^2)$ | decay rate of the finite-volume solution | $6\times10^{-4}$ |
-| Drift towards the centre (Ch. 2) | Gaussian profile, $\Lambda = Vh/4D$ (assumed drift) | trapezoidal rule and finite volumes | $1\times10^{-7}$ and $3\times10^{-5}$ |
-| Rotation of a spheroid (Ch. 3) | Jeffery's equation (3.1) | torque-free Stokes solution by fundamental solutions, $r$ from 0.5 to 5 | $2\times10^{-5}$ ($7\times10^{-4}$ at $r=0.3$) |
+| Drift towards the centre (Ch. 2) | Gaussian profile, $\Lambda = Vh/(4D)$ (assumed drift) | trapezoidal rule and finite volumes | $1\times10^{-7}$ and $3\times10^{-5}$ |
+| Rotation of a spheroid (Ch. 3) | Jeffery's equation (3.1) | torque-free Stokes solution by fundamental solutions, $r$ from 0.5 to 5 | $2\times10^{-5}$ (and $7\times10^{-4}$ at $r=0.3$ ) |
 | Rotary diffusion (Ch. 3) | exact friction of Perrin, Eq. (3.9) | torque on a rotating spheroid by fundamental solutions | $3\times10^{-4}$ or better |
 | Orbits (Ch. 3) | closed solution (3.4), constant $C$ (3.8) | integration of the equation of motion | $1.5\times10^{-11}$ and $7\times10^{-12}$ |
-| Brownian orientation (Ch. 3) | closed planar solution (3.14); $\beta\,\mathrm{Pe}/30$ in three dimensions | Fourier collocation; Brownian simulation | $1.8\times10^{-6}$; agreement to $\mathrm{Pe}\approx0.5$ |
+| Brownian orientation (Ch. 3) | closed planar solution (3.14); $\beta~\mathrm{Pe}/30$ in three dimensions | Fourier collocation; Brownian simulation | $1.8\times10^{-6}$; agreement to $\mathrm{Pe}\approx0.5$ |
 | Stresslet of a spheroid (Ch. 4) | closed resistance functions, Eq. (4.5) | torque-free Stokes solution by fundamental solutions, $r$ from 0.5 to 5 | $2\times10^{-6}$ to $4\times10^{-4}$ |
 | Orientation in extension (Ch. 4) | spherical harmonics, Eq. (4.11) | exact Boltzmann distribution, Eq. (4.13) | $10^{-15}$ to $7\times10^{-11}$ |
-| Orientation in shear (Ch. 4) | spherical harmonics, $l_{\max}=32$ | $l_{\max}=48$; Brownian simulation of Chapter 3 | $10^{-9}$ at $\mathrm{Pe}=100$; within the simulation error |
+| Orientation in shear (Ch. 4) | spherical harmonics, $l_{\max}=32$ | $l_{\max}=48$; Brownian simulation of Chapter 3 | $10^{-9}$ at $\mathrm{Pe}=100$; within simulation error |
 | Stress relaxation (Ch. 4) | $\lambda = 1/(6D_r)$ | time-dependent solution | decay rate 6.000000 |
 | Viscosity of a dilute emulsion (Ch. 5) | Taylor's law from the closed two-phase Stokes field | two-phase Stokes solution by fundamental solutions, $p$ from 0.05 to 20 | $3\times10^{-9}$ |
-| Drop deformation (Ch. 5) | normal-stress jump $\tfrac{19p+16}{2(p+1)}\eta_s\,\mathbf n\cdot\mathbf E\cdot\mathbf n$ | the same two-phase solution | $4\times10^{-9}$ |
+| Drop deformation (Ch. 5) | normal-stress jump $\tfrac{19p+16}{2(p+1)}\eta_s~\mathbf n\cdot\mathbf E\cdot\mathbf n$ | the same two-phase solution | $4\times10^{-9}$ |
 | Shape relaxation and stress (Ch. 5) | $\tau$, $c_1$ and the two coefficients of Eq. (5.14) | free and relaxing drop by fundamental solutions | $4\times10^{-9}$ |
 | Shape dynamics (Ch. 5) | closed steady state, Eq. (5.12) | Runge–Kutta integration; formula of Cox (1969) | order 4, ten figures; 4% for $p=30$ |
-| Dispersion energy of two spheres (Ch. 6) | Hamaker's closed form, Eq. (6.1) | numerical integration of the pair energy over the second sphere | $10^{-13}$ ($3\times10^{-9}$ at $H/a=0.01$) |
+| Dispersion energy of two spheres (Ch. 6) | Hamaker's closed form, Eq. (6.1) | numerical integration of the pair energy over the second sphere | $10^{-13}$ (and $3\times10^{-9}$ at $H/a=0.01$ ) |
 | Double layer between plates (Ch. 6) | quadrature of the first integral, Eq. (6.9) | finite differences and Newton's method | $10^{-10}$ to $4\times10^{-7}$; second order |
 | Double-layer energy of two spheres (Ch. 6) | Derjaguin integral of the Poisson–Boltzmann pressure | small-potential and weak-overlap closed forms in their limits | $3\times10^{-4}$ and $10^{-3}$ |
 | Coagulation concentration (Ch. 6) | Eq. (6.13) | numerical search for the vanishing barrier | five figures (15% with the full potential) |
-| Viscosity of hard spheres (Ch. 7) | Krieger–Dougherty relation, Eq. (7.1) | numerical integration of $d\eta/\eta=2.5\,d\phi/(1-\phi/\phi_{\max})$; exact expansion to $\phi^2$ | fourth order, $4\times10^{-7}$; 0.12% up to $\phi=0.10$ |
+| Viscosity of hard spheres (Ch. 7) | Krieger–Dougherty relation, Eq. (7.1) | numerical integration of $d\eta/\eta=2.5~d\phi/(1-\phi/\phi_{\max})$; exact expansion to $\phi^2$ | fourth order, $4\times10^{-7}$; 0.12% up to $\phi=0.10$ |
 | Hard-sphere fluid at rest (Ch. 7) | Brownian dynamics of 108 hard spheres | Carnahan–Starling equation of state | 1 to 10% low; scatter 2% |
 | Brownian stress in shear (Ch. 7) | the same simulation, $\phi=0.3$ | low-shear estimate $\tfrac{12}{5}\phi^2g(2a)$; 54 spheres | same size (0.32 to 0.37 against 0.54); no size effect |
 | Maximum packing from data (Ch. 7) | fit of Eq. (7.1) | synthetic data with 3% noise, 200 sets | $0.6300\pm0.0022$ (true 0.63) |
@@ -97,300 +77,269 @@ The textbook laws of complex fluids are short formulas with long assumptions. He
 | Best split by the two-stage argument (Ch. 8) | closed form $\phi_l=\phi_s'=1-\sqrt{1-\phi}$ | numerical minimisation | all printed figures |
 | Distance of closest approach (Ch. 9) | bisection of $V(L)=k_BT$, Eq. (9.2) | substitution; explicit two-step formula | $4\times10^{-14}$; formula within $2\times10^{-4}$ at 1 mM |
 | Effective hard-sphere size (Ch. 9) | $L$ from Eq. (9.2) | Barker–Henderson diameter; Poisson–Boltzmann potential of Chapter 6 | diameters within 0.3 to 9%; 42.0 against 43.2 nm |
-| High-frequency modulus (Ch. 9) | $G=\tfrac{nz}{30}[R^2V''+4RV']$, Eq. (9.7) | numerical lattice sum under shear, 20000 orientations | $7\times10^{-5}$ |
+| High-frequency modulus (Ch. 9) | $G=\tfrac{nz}{30}[R^2V''+4RV']$, Eq. (9.7) | numerical lattice sum under shear, 20 000 orientations | $7\times10^{-5}$ |
 | Fractal dimension of flocs (Ch. 10) | particle–cluster and cluster–cluster aggregation on a lattice | published dimensions 2.5 and 1.75 to 1.8; four independent runs each | $2.40\pm0.12$ and $1.69\pm0.02$ |
 | Floc size at the gel point (Ch. 10) | $\xi\propto\phi^{-1/(3-D)}$, Eq. (10.2) | correlation length of simulated gels at four concentrations | exponent $-0.84$ against $-0.76$ to $-0.83$ |
-| Stiffness of a chain of bonds (Ch. 10) | $k=\kappa_b/\sum s_i^2$, Eq. (10.7) | numerical equilibrium of the chain; cantilever beam; random walks | $8\times10^{-13}$ (straight), $1\times10^{-6}$ (walks); compliance $\propto$ size$^{4.01}$ |
+| Stiffness of a chain of bonds (Ch. 10) | $k=\kappa_b/\sum s_i^2$, Eq. (10.7) | numerical equilibrium of the chain; cantilever beam; random walks | $8\times10^{-13}$ (straight), $1\times10^{-6}$ (walks); compliance $\propto \mathrm{size}^{4.01}$ |
 | Structure kinetics (Ch. 10) | Runge–Kutta solution of Eq. (10.5) | exact step response, Eq. (10.11) | order 4.05; $1.9\times10^{-9}$ with 80 steps |
-| Size of ideal chains (Ch. 11) | Monte Carlo sampling of chains with free joints and with a fixed valence angle | exact $\langle r^2\rangle$ (Eq. 11.7), $\langle R_g^2\rangle$ and $\langle r^4\rangle$ | 0.4% (statistical error); fourth-moment ratio to three decimals |
+| Size of ideal chains (Ch. 11) | Monte Carlo sampling of chains with free joints and fixed valence angle | exact $\langle r^2\rangle$ in Eq. (11.7), $\langle R_g^2\rangle$ and $\langle r^4\rangle$ | 0.4% (statistical error); fourth-moment ratio to three decimals |
 | Self-avoiding walks (Ch. 11) | exact enumeration and the pivot algorithm on the cubic lattice | published numbers of walks; exact $\langle r^2\rangle$; published exponent 0.5876 | counts equal to 10 steps; $16.87\pm0.07$ against 16.82; $\nu=0.595\pm0.002$ for 100 to 1600 steps |
-| Expansion factor (Ch. 11) | Newton solution of the Flory equation, local exponent (Eq. 11.12) | substitution, limits, numerical derivative | $10^{-13}$; $5\times10^{-6}$ |
-| Hookean dumbbells in shear (Ch. 12) | Brownian dynamics of 200 000 dumbbells | closed second-moment solution (upper-convected Maxwell) | 0.5% at a time step of $0.02\lambda$; first-order error in the time step shown |
+| Expansion factor (Ch. 11) | Newton solution of the Flory equation, local exponent in Eq. (11.12) | substitution, limits, numerical derivative | $10^{-13}$; $5\times10^{-6}$ |
+| Hookean dumbbells in shear (Ch. 12) | Brownian dynamics of 200 000 dumbbells | closed second-moment solution (upper-convected Maxwell) | 0.5% at time step $0.02\lambda$; first-order error in time step shown |
 | Zimm chain (Ch. 12) | numerical eigenvalues with pre-averaged hydrodynamic interaction | published eigenvalue ratios (Zimm, Roe and Epstein 1956) and Flory constant $2.84\times10^{23}$ mol⁻¹ | ratios within 0.2%; $\Phi$ extrapolates to 2.86 |
-| Rouse chain (Ch. 12) | relaxation spectrum from $4\sin^2(i\pi/2N)$ | numerical eigenvalues; sum rule with the radius of gyration of sampled chains | $10^{-15}$; 299.62 against 299.67 |
-| Escape from the tube (Ch. 13) | series $\mu(t)=\sum_{\rm odd}(8/p^2\pi^2)e^{-p^2t/\tau_d}$ | 20 000 chains moved step by step along their tubes; numerical integrals of $G(t)$ | 0.011 (one tube segment in 100); $\pi^2/12$ and 6/5 to five digits |
+| Rouse chain (Ch. 12) | relaxation spectrum from $4\sin^2(i\pi/2N)$ | numerical eigenvalues; sum rule with radius of gyration of sampled chains | $10^{-15}$; 299.62 against 299.67 |
+| Escape from the tube (Ch. 13) | series $\mu(t)=\sum_{\mathrm{odd}}(8/p^2\pi^2)e^{-p^2t/\tau_d}$ | 20 000 chains moved step by step along their tubes; numerical integrals of $G(t)$ | 0.011 (one tube segment in 100); $\pi^2/12$ and 6/5 to five digits |
 | Scaling of reptation (Ch. 13) | repton model, 400 chains of 6 to 32 reptons | $\tau\propto N^3$, $D_c\propto N^{-1}$, mean length $(N+1)/2$ | exponents 3.08 and $-1.09$; length within 0.01 |
 | Strain measure of the tube model (Ch. 13) | mapped Gauss quadrature of Eq. (13.8) | Monte Carlo over 400 000 directions; exact limits; Lodge–Meissner relation | within sampling error; $2\times10^{-5}$ |
 | Compliance of a Rouse mixture (Ch. 14) | $J_e^0=\tfrac25M_zM_{z+1}/(M_w\rho RT)$ | sum over the full spectrum of both components | $4\times10^{-4}$ |
 | Double reptation (Ch. 14) | spectrum of Eq. (14.8) | Monte Carlo of 400 000 entanglement points | 0.0012 (statistical error) |
-| Star polymers (Ch. 14) | contraction factor $(3f-2)/f^2$; first-passage time of arm retraction | sampled star conformations; Brownian simulation extrapolated in the time step | 1 to 1.5% (finite arms); 1.67 against 1.72 |
-| Shift factors from isotherms (Ch. 15) | model-free shifting of nine synthetic isotherms onto a master curve | the shift factors and WLF constants put in; 40 repetitions | 0.015 decade; $C_1=5.22\pm0.06$ against 5.26 |
+| Star polymers (Ch. 14) | contraction factor $(3f-2)/f^2$; first-passage time of arm retraction | sampled star conformations; Brownian simulation extrapolated in time step | 1 to 1.5% (finite arms); 1.67 against 1.72 |
+| Shift factors from isotherms (Ch. 15) | model-free shifting of nine synthetic isotherms onto a master curve | shift factors and WLF constants put in; 40 repetitions | 0.015 decade; $C_1=5.22\pm0.06$ against 5.26 |
 | WLF identities (Ch. 15) | change of reference, free-volume form, apparent activation energy | direct evaluation and numerical derivative | $10^{-15}$; $10^{-10}$ |
 | A melt from its molecular data (Ch. 16) | double reptation spectrum, Cox–Merz flow curve, WLF shift, capillary integral | synthetic isotherms reduced by model-free shifting; reptation kernel; exact capillary results; Monte Carlo | shifts 0.03 decade; $\eta_0$ 1.4%; capillary 0.02%; uncertainties within 6% of linear propagation |
 
+Independent derivations and numerical checks of selected statements from Chapters 10 and 11 of Macosko (1994) are catalogued in [docs/errata_check.md](docs/errata_check.md).
+
+## Physics in motion
+
+<p align="center">
+<a href="docs/images/jeffery_orbit_stress.gif"><img src="docs/images/jeffery_orbit_stress.gif" width="820" alt="Prolate spheroid tumbling in simple shear comparing periodic non-Brownian stress spikes against Brownian orientation damping"></a>
+</p>
+
+<p align="center"><em>Part I (Chapters 3–4): a prolate spheroid (r = 6) tumbles through Jeffery orbits in simple shear, dwelling near flow alignment and firing sharp stresslet spikes during each rapid flip (<code>jf.phi_planar</code>, crimson), whereas rotary Brownian motion at Pe = 15 (<code>ss.OrientationSolver</code>, cobalt) phase-mixes the orientation lobe into a damped start-up overshoot and steady shear-thinned plateau (<code>scripts/make_animations.py</code>).</em></p>
+
+<p align="center">
+<a href="docs/images/thixotropic_gel_yield.gif"><img src="docs/images/thixotropic_gel_yield.gif" width="820" alt="Cluster-cluster fractal colloidal gel rupturing and re-bridging under cyclic shear alongside its thixotropic yield-stress hysteresis loop"></a>
+</p>
+
+<p align="center"><em>Part II (Chapter 10): a percolated cluster–cluster fractal colloidal gel (D ≈ 1.8, <code>fl.cluster_cluster_aggregation</code>) ruptures into fluidized flocs along an upward shear-rate sweep and re-bridges during the downward sweep (<code>fl.evolve_structure</code>), tracing a genuine material thixotropic hysteresis loop around the steady yield-stress curve σ<sub>e</sub>(γ̇) (<code>scripts/make_animations.py</code>).</em></p>
+
 ## Gallery
 
-<table>
+All 32 gallery panels are extracted directly from the executed 180-DPI chapter notebooks (`scripts/make_gallery.py`, two figures per chapter; all 33 exported PNGs live in [`docs/images/`](docs/images)).
+
+<table align="center">
+<tbody>
 <tr>
-<td><img src="docs/images/ch01_fig1.png" alt="Chapter 1, Figure 1.1"></td>
-<td><img src="docs/images/ch01_fig2.png" alt="Chapter 1, Figure 1.2"></td>
+  <td align="center"><a href="docs/images/ch01_fig1.png"><img src="docs/images/ch01_fig1.png" width="400" alt="Chapter 1, Figure 1.1"></a><br><sub>Ch. 1: flow about a sphere in extension</sub></td>
+  <td align="center"><a href="docs/images/ch01_fig2.png"><img src="docs/images/ch01_fig2.png" width="400" alt="Chapter 1, Figure 1.2"></a><br><sub>Ch. 1: the Einstein law and its quadratic departure</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 1: flow about a sphere in extension</td>
-<td align="center">Ch. 1: the Einstein law and its limit</td>
+  <td align="center"><a href="docs/images/ch02_fig1.png"><img src="docs/images/ch02_fig1.png" width="400" alt="Chapter 2, Figure 2.1"></a><br><sub>Ch. 2: settling profiles and their transient formation</sub></td>
+  <td align="center"><a href="docs/images/ch02_fig2.png"><img src="docs/images/ch02_fig2.png" width="400" alt="Chapter 2, Figure 2.2"></a><br><sub>Ch. 2: settling Péclet number and migration limits</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch02_fig1.png" alt="Chapter 2, Figure 2.1"></td>
-<td><img src="docs/images/ch02_fig2.png" alt="Chapter 2, Figure 2.2"></td>
+  <td align="center"><a href="docs/images/ch03_fig1.png"><img src="docs/images/ch03_fig1.png" width="400" alt="Chapter 3, Figure 3.1"></a><br><sub>Ch. 3: Jeffery orbits of a spheroid</sub></td>
+  <td align="center"><a href="docs/images/ch03_fig2.png"><img src="docs/images/ch03_fig2.png" width="400" alt="Chapter 3, Figure 3.2"></a><br><sub>Ch. 3: rotary diffusion and Brownian orientation</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 2: settling profiles and their formation</td>
-<td align="center">Ch. 2: Péclet number and migration limits</td>
+  <td align="center"><a href="docs/images/ch04_fig1.png"><img src="docs/images/ch04_fig1.png" width="400" alt="Chapter 4, Figure 4.1"></a><br><sub>Ch. 4: stress coefficients and viscosity along an orbit</sub></td>
+  <td align="center"><a href="docs/images/ch04_fig2.png"><img src="docs/images/ch04_fig2.png" width="400" alt="Chapter 4, Figure 4.2"></a><br><sub>Ch. 4: material functions of Brownian spheroids</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch03_fig1.png" alt="Chapter 3, Figure 3.1"></td>
-<td><img src="docs/images/ch03_fig2.png" alt="Chapter 3, Figure 3.2"></td>
+  <td align="center"><a href="docs/images/ch05_fig1.png"><img src="docs/images/ch05_fig1.png" width="400" alt="Chapter 5, Figure 5.1"></a><br><sub>Ch. 5: flow in and around a drop, and Taylor coefficients</sub></td>
+  <td align="center"><a href="docs/images/ch05_fig2.png"><img src="docs/images/ch05_fig2.png" width="400" alt="Chapter 5, Figure 5.2"></a><br><sub>Ch. 5: drop deformation and dynamic moduli of a blend</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 3: Jeffery orbits of a spheroid</td>
-<td align="center">Ch. 3: rotary diffusion and Brownian orientation</td>
+  <td align="center"><a href="docs/images/ch06_fig1.png"><img src="docs/images/ch06_fig1.png" width="400" alt="Chapter 6, Figure 6.1"></a><br><sub>Ch. 6: dispersion attraction and double-layer pressure</sub></td>
+  <td align="center"><a href="docs/images/ch06_fig2.png"><img src="docs/images/ch06_fig2.png" width="400" alt="Chapter 6, Figure 6.2"></a><br><sub>Ch. 6: DLVO potential, barrier, and stability ratio</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch04_fig1.png" alt="Chapter 4, Figure 4.1"></td>
-<td><img src="docs/images/ch04_fig2.png" alt="Chapter 4, Figure 4.2"></td>
+  <td align="center"><a href="docs/images/ch07_fig1.png"><img src="docs/images/ch07_fig1.png" width="400" alt="Chapter 7, Figure 7.1"></a><br><sub>Ch. 7: plateau viscosities and flow curves of hard spheres</sub></td>
+  <td align="center"><a href="docs/images/ch07_fig2.png"><img src="docs/images/ch07_fig2.png" width="400" alt="Chapter 7, Figure 7.2"></a><br><sub>Ch. 7: Brownian dynamics pressure and Brownian viscosity</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 4: stress coefficients and the viscosity along an orbit</td>
-<td align="center">Ch. 4: material functions of Brownian spheroids</td>
+  <td align="center"><a href="docs/images/ch08_fig1.png"><img src="docs/images/ch08_fig1.png" width="400" alt="Chapter 8, Figure 8.1"></a><br><sub>Ch. 8: maximum packing of binary mixtures and contraction</sub></td>
+  <td align="center"><a href="docs/images/ch08_fig2.png"><img src="docs/images/ch08_fig2.png" width="400" alt="Chapter 8, Figure 8.2"></a><br><sub>Ch. 8: viscosity reduction in bimodal suspensions</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch05_fig1.png" alt="Chapter 5, Figure 5.1"></td>
-<td><img src="docs/images/ch05_fig2.png" alt="Chapter 5, Figure 5.2"></td>
+  <td align="center"><a href="docs/images/ch09_fig1.png"><img src="docs/images/ch09_fig1.png" width="400" alt="Chapter 9, Figure 9.1"></a><br><sub>Ch. 9: repulsion, closest approach, and effective volume</sub></td>
+  <td align="center"><a href="docs/images/ch09_fig2.png"><img src="docs/images/ch09_fig2.png" width="400" alt="Chapter 9, Figure 9.2"></a><br><sub>Ch. 9: second electroviscous effect and salt dependence</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 5: flow in and around a drop, and the coefficients</td>
-<td align="center">Ch. 5: drop deformation and the moduli of a blend</td>
+  <td align="center"><a href="docs/images/ch10_fig1.png"><img src="docs/images/ch10_fig1.png" width="400" alt="Chapter 10, Figure 10.1"></a><br><sub>Ch. 10: fractal aggregates grown by two kinetic rules</sub></td>
+  <td align="center"><a href="docs/images/ch10_fig2.png"><img src="docs/images/ch10_fig2.png" width="400" alt="Chapter 10, Figure 10.2"></a><br><sub>Ch. 10: scaling of flocs, gel correlation length, and modulus</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch06_fig1.png" alt="Chapter 6, Figure 6.1"></td>
-<td><img src="docs/images/ch06_fig2.png" alt="Chapter 6, Figure 6.2"></td>
+  <td align="center"><a href="docs/images/ch11_fig1.png"><img src="docs/images/ch11_fig1.png" width="400" alt="Chapter 11, Figure 11.1"></a><br><sub>Ch. 11: ideal vs self-avoiding walks and valence-angle stiffness</sub></td>
+  <td align="center"><a href="docs/images/ch11_fig2.png"><img src="docs/images/ch11_fig2.png" width="400" alt="Chapter 11, Figure 11.2"></a><br><sub>Ch. 11: coil swelling, intrinsic viscosity, and concentration regimes</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 6: dispersion attraction and double-layer pressure</td>
-<td align="center">Ch. 6: DLVO potential, barrier and stability ratio</td>
+  <td align="center"><a href="docs/images/ch12_fig1.png"><img src="docs/images/ch12_fig1.png" width="400" alt="Chapter 12, Figure 12.1"></a><br><sub>Ch. 12: dumbbells at rest and in shear, and shear start-up</sub></td>
+  <td align="center"><a href="docs/images/ch12_fig2.png"><img src="docs/images/ch12_fig2.png" width="400" alt="Chapter 12, Figure 12.2"></a><br><sub>Ch. 12: extension, mode spectra, and moduli of Rouse &amp; Zimm chains</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch07_fig1.png" alt="Chapter 7, Figure 7.1"></td>
-<td><img src="docs/images/ch07_fig2.png" alt="Chapter 7, Figure 7.2"></td>
+  <td align="center"><a href="docs/images/ch13_fig1.png"><img src="docs/images/ch13_fig1.png" width="400" alt="Chapter 13, Figure 13.1"></a><br><sub>Ch. 13: tube survival function and discrete repton scaling</sub></td>
+  <td align="center"><a href="docs/images/ch13_fig2.png"><img src="docs/images/ch13_fig2.png" width="400" alt="Chapter 13, Figure 13.2"></a><br><sub>Ch. 13: dynamic moduli, 3.4-power crossover, damping, and steady stress</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 7: plateau viscosities and flow curves of hard spheres</td>
-<td align="center">Ch. 7: Brownian dynamics: pressure and Brownian viscosity</td>
+  <td align="center"><a href="docs/images/ch14_fig1.png"><img src="docs/images/ch14_fig1.png" width="400" alt="Chapter 14, Figure 14.1"></a><br><sub>Ch. 14: molar-mass distributions and binary-blend loss modulus</sub></td>
+  <td align="center"><a href="docs/images/ch14_fig2.png"><img src="docs/images/ch14_fig2.png" width="400" alt="Chapter 14, Figure 14.2"></a><br><sub>Ch. 14: blend viscosity, compliance, flow curves, and star relaxation</sub></td>
 </tr>
 <tr>
-<td><img src="docs/images/ch08_fig1.png" alt="Chapter 8, Figure 8.1"></td>
-<td><img src="docs/images/ch08_fig2.png" alt="Chapter 8, Figure 8.2"></td>
+  <td align="center"><a href="docs/images/ch15_fig1.png"><img src="docs/images/ch15_fig1.png" width="400" alt="Chapter 15, Figure 15.1"></a><br><sub>Ch. 15: isothermal frequency sweeps and superposed master curve</sub></td>
+  <td align="center"><a href="docs/images/ch15_fig2.png"><img src="docs/images/ch15_fig2.png" width="400" alt="Chapter 15, Figure 15.2"></a><br><sub>Ch. 15: WLF shift factors, apparent activation energy, and linear fit</sub></td>
 </tr>
 <tr>
-<td align="center">Ch. 8: maximum packing of two sizes and a simulated packing</td>
-<td align="center">Ch. 8: viscosity of bimodal suspensions</td>
+  <td align="center"><a href="docs/images/ch16_fig1.png"><img src="docs/images/ch16_fig1.png" width="400" alt="Chapter 16, Figure 16.1"></a><br><sub>Ch. 16: polymer sample MWD and double-reptation dynamic moduli</sub></td>
+  <td align="center"><a href="docs/images/ch16_fig2.png"><img src="docs/images/ch16_fig2.png" width="400" alt="Chapter 16, Figure 16.2"></a><br><sub>Ch. 16: shifted flow curves, capillary die pressure, and uncertainty shares</sub></td>
 </tr>
-<tr>
-<td><img src="docs/images/ch09_fig1.png" alt="Chapter 9, Figure 9.1"></td>
-<td><img src="docs/images/ch09_fig2.png" alt="Chapter 9, Figure 9.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 9: repulsion, closest approach and effective volume</td>
-<td align="center">Ch. 9: second electroviscous effect and viscosity against salt</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch10_fig1.png" alt="Chapter 10, Figure 10.1"></td>
-<td><img src="docs/images/ch10_fig2.png" alt="Chapter 10, Figure 10.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 10: aggregates grown by two rules</td>
-<td align="center">Ch. 10: scaling of flocs, gels and their modulus</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch11_fig1.png" alt="Chapter 11, Figure 11.1"></td>
-<td><img src="docs/images/ch11_fig2.png" alt="Chapter 11, Figure 11.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 11: a random walk, a self-avoiding walk and the effect of the valence angle</td>
-<td align="center">Ch. 11: swelling, intrinsic viscosity and concentration regimes</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch12_fig1.png" alt="Chapter 12, Figure 12.1"></td>
-<td><img src="docs/images/ch12_fig2.png" alt="Chapter 12, Figure 12.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 12: dumbbells at rest and in shear, and start-up of shear</td>
-<td align="center">Ch. 12: extension, relaxation spectra and moduli of Rouse and Zimm chains</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch13_fig1.png" alt="Chapter 13, Figure 13.1"></td>
-<td><img src="docs/images/ch13_fig2.png" alt="Chapter 13, Figure 13.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 13: survival of the tube and the repton simulation</td>
-<td align="center">Ch. 13: moduli, viscosity, damping function and steady stresses of the tube model</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch14_fig1.png" alt="Chapter 14, Figure 14.1"></td>
-<td><img src="docs/images/ch14_fig2.png" alt="Chapter 14, Figure 14.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 14: two distributions with the same averages, and the loss modulus of a binary mixture</td>
-<td align="center">Ch. 14: viscosity, compliance, flow curve and star relaxation</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch15_fig1.png" alt="Chapter 15, Figure 15.1"></td>
-<td><img src="docs/images/ch15_fig2.png" alt="Chapter 15, Figure 15.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 15: isotherms and their master curve</td>
-<td align="center">Ch. 15: shift factors, activation energy and the WLF fit</td>
-</tr>
-<tr>
-<td><img src="docs/images/ch16_fig1.png" alt="Chapter 16, Figure 16.1"></td>
-<td><img src="docs/images/ch16_fig2.png" alt="Chapter 16, Figure 16.2"></td>
-</tr>
-<tr>
-<td align="center">Ch. 16: a sample, its moduli and its flow curves</td>
-<td align="center">Ch. 16: pressure in a die and the uncertainty of the answer</td>
-</tr>
+</tbody>
 </table>
 
 ## Installation
 
+Requires Python 3.10 or later.
+
 ```bash
-pip install -e ".[book]"      # notebooks and book build
-pip install -e ".[test]"      # tests only
+pip install -e .               # pure-NumPy core package only
+pip install -e ".[notebooks]"  # plus SciPy, Matplotlib, Pillow, and JupyterLab execution tools
+pip install -e ".[dev]"        # plus pytest, ruff, and notebook validation tools
+pip install -e ".[book]"       # plus Jupyter Book 2 (MyST)
+pytest -q
 ```
 
 ## Quick start
 
 ```python
-from rheocomplex import einstein as ein
+from rheocomplex import einstein as ein, reptation as rp
 
-print(ein.relative_viscosity_einstein(0.03))                 # 1.075
-# assumed 1 micrometre latex in water, sample height 50 mm
-print(ein.settling_time(0.05, 0.5e-6, 50.0, 1e-3))           # seconds to settle through 10% of the height
+# Dilute sphere relative viscosity at phi = 0.03 and 10% settling time for 1 um latex in water
+eta_r = ein.relative_viscosity_einstein(0.03)
+t_settle = ein.settling_time(0.05, 0.5e-6, 50.0, 1e-3)
+
+# Doi-Edwards tube survival fraction at t = 0.5 * tau_d
+mu_half = float(rp.tube_survival(0.5, tau_d=1.0))
+print(f"eta_r = {eta_r:.3f} | t_0.1 = {t_settle / 3600:.1f} h | mu(0.5 tau_d) = {mu_half:.3f}")
 ```
 
 ## What's inside
 
-### Part I. Dilute suspensions
+**Part I — Dilute Suspensions**
 
-| Chapter | Topics | Checked against |
+| Chapter | Topics | Independent Checks |
 |---|---|---|
-| [1. The Einstein viscosity and what a dilute test needs](notebooks/part1_dilute_suspensions/01_einstein.ipynb) | Stokes flow about a sphere in strain, stresslet, Einstein law, second-order term, intrinsic viscosity, settling, inertia and gap limits | method of fundamental solutions, quadrature, equation of motion with added mass |
-| [2. Where the particles go in a gap](notebooks/part1_dilute_suspensions/02_gap.ipynb) | conservation equation with drift and diffusion, settling Péclet number, steady profile, relaxation time, migration number of Ho and Leal, assumed linear drift | exact cosine mode, closed-form steady profile (second order), eigenvalue, Gaussian profile |
-| [3. Jeffery orbits and the orientation of spheroids](notebooks/part1_dilute_suspensions/03_jeffery.ipynb) | Jeffery's equation, orbits in and out of the plane of shear, exact rotary diffusion of a spheroid, rotational Péclet number, planar and three-dimensional Brownian orientation | torque-free Stokes solutions, Perrin's friction, closed planar solution, Fourier collocation, Brownian simulation |
-| [4. The stress of spheroids: viscosity, normal stresses, extension and oscillation](notebooks/part1_dilute_suspensions/04_spheroid_stress.ipynb) | stresslet of a spheroid, Brownian stress, orientation distribution by spherical harmonics, intrinsic viscosity and normal stresses in shear, extension and compression, dynamic viscosity | Stokes solutions by fundamental solutions, exact Boltzmann distribution in extension, convergence in the harmonics, Brownian simulation, formulas for long rods |
-| [5. Emulsions and drops: viscosity, deformation, relaxation and breakup](notebooks/part1_dilute_suspensions/05_drops.ipynb) | viscosity ratio and capillary number, flow in and around a spherical drop, Taylor's viscosity, deformation, small-deformation dynamics of the shape, interfacial stress, first normal stress difference, dynamic moduli, breakup estimate | two-phase Stokes solution by fundamental solutions (six coefficients), finite-difference test of the closed fields, order of the time integration, formula of Cox |
+| [01. The Einstein viscosity and what a dilute test needs](notebooks/part1_dilute_suspensions/01_einstein.ipynb) | Stokes flow about a sphere in strain, stresslet, Einstein law, second-order term, intrinsic viscosity, settling, inertia and gap limits | method of fundamental solutions, surface-traction quadrature, settling ODE with added mass |
+| [02. Where the particles go in a gap](notebooks/part1_dilute_suspensions/02_gap.ipynb) | conservation equation with drift and diffusion, settling Péclet number, steady profile, relaxation time, Ho–Leal migration number, linear drift | exact cosine mode, closed-form steady profile (second order), relaxation eigenvalue, Gaussian profile |
+| [03. Jeffery orbits and the orientation of spheroids](notebooks/part1_dilute_suspensions/03_jeffery.ipynb) | Jeffery's equation, orbits in and out of the shear plane, exact Perrin rotary diffusion, rotational Péclet number, planar and 3D Brownian orientation | torque-free Stokes MFS, Perrin friction, closed planar quadrature, Fourier collocation, Brownian simulation |
+| [04. The stress of spheroids](notebooks/part1_dilute_suspensions/04_spheroid_stress.ipynb) | hydrodynamic and Brownian stresslets, spherical-harmonic orientation solver, shear viscosity & normal stresses, extensional & oscillatory rheology | Stokes MFS stresslet, exact Boltzmann distribution in extension, harmonic convergence, Brownian simulation |
+| [05. Emulsions and drops](notebooks/part1_dilute_suspensions/05_drops.ipynb) | viscosity ratio and capillary number, two-phase Stokes field, Taylor viscosity, drop shape kinetics, $N_1$, dynamic moduli, and breakup | two-phase Stokes MFS (all six coupling coefficients), finite-difference field check, RK4 order, Cox formula |
 
-Solutions: [Chapter 1](solutions/part1_dilute_suspensions/01_solutions.ipynb) · [Chapter 2](solutions/part1_dilute_suspensions/02_solutions.ipynb) · [Chapter 3](solutions/part1_dilute_suspensions/03_solutions.ipynb) · [Chapter 4](solutions/part1_dilute_suspensions/04_solutions.ipynb) · [Chapter 5](solutions/part1_dilute_suspensions/05_solutions.ipynb)
+**Part II — Concentrated and Colloidal Suspensions**
 
-### Part II. Concentrated and colloidal suspensions
-
-| Chapter | Topics | Checked against |
+| Chapter | Topics | Independent Checks |
 |---|---|---|
-| [6. Forces between particles: dispersion, double layer, polymer layers and DLVO](notebooks/part2_concentrated_suspensions/06_forces.ipynb) | Hamaker attraction of spheres, Debye length, Poisson–Boltzmann equation between plates, Derjaguin approximation, DLVO potential, barrier and secondary minimum, stability ratio, critical coagulation concentration, mixing model of steric repulsion, force groups | numerical integration over the spheres, finite-difference Poisson–Boltzmann solution, closed limits of the sphere energy, numerical search for coagulation |
-| [7. Brownian hard spheres: two plateaus and the approach to maximum packing](notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb) | Krieger–Dougherty relation and its origin, low- and high-shear plateaus, reduced stress and the flow curve, hard-sphere equation of state and contact value, Brownian stress, Brownian dynamics of hard spheres in shear, sensitivity to the volume fraction | numerical integration, exact second-order expansion, Carnahan–Starling equation of state, system-size test, recovery of the parameters from synthetic data |
-| [8. Size distribution and maximum packing: how to make a concentrated suspension flow](notebooks/part2_concentrated_suspensions/08_packing.ipynb) | ideal packing of two and more sizes, simulated random close packings of one and two sizes, viscosity of bimodal suspensions through the maximum packing and by the two-stage argument, maximum packing of fibres, extensional viscosity of aligned fibres | laboratory packing fractions and contact numbers, dependence on the parameters of the simulation, closed limits, agreement of two routes to the viscosity |
-| [9. Stable colloidal suspensions: the effective volume of particles that repel](notebooks/part2_concentrated_suspensions/09_colloids.ipynb) | effective hard-sphere size from a soft repulsion, second electroviscous effect, viscosity and arrest through the effective volume fraction, shear thinning of charged suspensions, steric layers, high-frequency modulus from the pair potential | exact solution and explicit formula for the closest approach, Barker–Henderson diameter, Poisson–Boltzmann potential, numerical modulus of a lattice |
-| [10. Flocculated suspensions: fractal flocs, gels and yield](notebooks/part2_concentrated_suspensions/10_flocs.ipynb) | fractal flocs by particle–cluster and cluster–cluster aggregation, floc size at the gel point, stiffness of a floc, concentration laws of modulus, limit of linearity and yield stress, structure kinetics, flow curves with a minimum, thixotropy | published fractal dimensions with run-to-run scatter, correlation length of simulated gels, numerical chain equilibrium and the cantilever beam, exact step response |
+| [06. Forces between particles](notebooks/part2_concentrated_suspensions/06_forces.ipynb) | Hamaker sphere attraction, Debye length, nonlinear Poisson–Boltzmann plates, Derjaguin DLVO potential, Fuchs stability ratio, CCC, steric layers | 6D numerical integration over spheres, Newton FD Poisson–Boltzmann solver, asymptotic limits, root search |
+| [07. Brownian hard spheres](notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb) | Krieger–Dougherty relation, low- and high-shear plateaus, reduced-stress flow curve, Carnahan–Starling EOS, periodic hard-sphere Brownian dynamics | RK4 integration of differential viscosity law, exact $\phi^2$ limit, Carnahan–Starling pressure, noisy parameter fit |
+| [08. Size distribution and maximum packing](notebooks/part2_concentrated_suspensions/08_packing.ipynb) | Furnas ideal binary/multimodal packing, 3D random close-packing contraction simulation, bimodal Krieger–Dougherty vs Farris viscosity, aligned fibres | experimental RCP fraction & coordination number, contraction-rate & finite-size tests, Farris two-stage comparison |
+| [09. Stable colloidal suspensions](notebooks/part2_concentrated_suspensions/09_colloids.ipynb) | thermal closest approach & Barker–Henderson effective diameter, second electroviscous $\phi^2$ term, salt-dependent arrest, shear thinning, $G'_\infty$ | exact root vs two-step iteration, Barker–Henderson quadrature, full PB comparison, 20 000-orientation lattice shear sum |
+| [10. Flocculated suspensions](notebooks/part2_concentrated_suspensions/10_flocs.ipynb) | particle–cluster & cluster–cluster lattice aggregation, fractal dimension, gelation overlap, strong/weak-link exponents, thixotropic structure kinetics | published fractal dimensions across runs, simulated gel correlation lengths, numerical bond-chain equilibrium, exact step ODE |
 
-Solutions: [Chapter 6](solutions/part2_concentrated_suspensions/06_solutions.ipynb) · [Chapter 7](solutions/part2_concentrated_suspensions/07_solutions.ipynb) · [Chapter 8](solutions/part2_concentrated_suspensions/08_solutions.ipynb) · [Chapter 9](solutions/part2_concentrated_suspensions/09_solutions.ipynb) · [Chapter 10](solutions/part2_concentrated_suspensions/10_solutions.ipynb)
+**Part III — Polymeric Liquids**
 
-### Part III. Polymeric liquids
-
-| Chapter | Topics | Checked against |
+| Chapter | Topics | Independent Checks |
 |---|---|---|
-| [11. Polymer coils: their size, their overlap and the intrinsic viscosity](notebooks/part3_polymeric_liquids/11_coils.ipynb) | freely jointed and fixed-angle chains, characteristic ratio and statistical segment, Gaussian distribution, self-avoiding walks, Flory expansion factor, Flory–Fox relation and Mark–Houwink exponent, Huggins and Martin equations, overlap concentration, blobs and the semidilute solution | exact chain averages, published counts of self-avoiding walks and the published swelling exponent, limits of the Flory equation |
-| [12. Dilute solutions: the elastic dumbbell and the Rouse and Zimm chains](notebooks/part3_polymeric_liquids/12_chains.ipynb) | Langevin equation of the elastic dumbbell, second-moment equation and the upper-convected Maxwell model, shear, extension and start-up, Brownian dynamics, Rouse normal modes, pre-averaged hydrodynamic interaction (Zimm), intrinsic viscosity and the Flory constant, relaxation time from intrinsic viscosity | closed dumbbell results, exact and published eigenvalues, published Flory constant, sum rules |
-| [13. Entangled polymers: the tube and reptation](notebooks/part3_polymeric_liquids/13_reptation.ipynb) | plateau modulus and entanglement spacing, the tube, reptation as one-dimensional diffusion, relaxation modulus, viscosity and self-diffusion with their molar-mass dependence, contour length fluctuations and the exponent 3.4, repton simulation, strain measure and damping function, steady shear and extension | direct simulation of the escape from the tube, sum rules, exponents of the repton model, Monte Carlo orientation averages and exact limits |
-| [14. Molecular weight distribution and branching](notebooks/part3_polymeric_liquids/14_blends.ipynb) | averages of a distribution, log-normal and most probable distributions, Rouse mixtures, linear and double reptation mixing rules, viscosity and compliance of blends, Cox–Merz flow curves, star polymers: size, arm retraction, dynamic dilution | exact averages, exact Rouse sum rule, Monte Carlo of the mixing rule, sampled stars, Brownian first-passage simulation |
-| [15. Temperature: shift factors and time–temperature superposition](notebooks/part3_polymeric_liquids/15_temperature.ipynb) | why superposition follows from the molecular models, free volume and the WLF equation, change of reference temperature, apparent activation energy, vertical shift, Fox–Flory relation, master curves by shifting, fits of shift factors, thermorheological complexity | exact identities, recovery of known shifts and constants from noisy data, a material with two temperature dependences |
-| [16. Project: from a polymer sample to its moduli and flow curve](notebooks/part3_polymeric_liquids/16_project.ipynb) | viscosity-average molar mass, the time of each chain, the spectrum of a mixture, moduli, flow curve and its temperature dependence, pressure drop in a capillary die, propagation of the uncertainty of the molecular inputs | a simulated set of isothermal measurements, the reptation kernel, the steady shear stress of the tube model, exact capillary results, Monte Carlo against linear propagation |
+| [11. Polymer coils](notebooks/part3_polymeric_liquids/11_coils.ipynb) | freely jointed & fixed-valence-angle chains, characteristic ratio, Gaussian end-to-end density, pivot self-avoiding walks, Flory swelling, $[\eta]$, $c^{\ast}$, blobs | exact finite $n$ moments, exact SAW enumeration to 10 steps, Clisby universal exponent $0.5876$, Flory limits |
+| [12. Dilute solutions: dumbbells, Rouse & Zimm](notebooks/part3_polymeric_liquids/12_chains.ipynb) | Hookean dumbbell Langevin & UCM conformation tensor, shear/extensional start-up, Rouse normal modes, preaveraged Zimm hydrodynamic interaction, Flory $\Phi$ | 200 000-dumbbell Brownian dynamics, RK4 convergence, exact Rouse & Zimm–Roe–Epstein eigenvalues, $R_g^2$ sum rules |
+| [13. Entangled polymers: tube & reptation](notebooks/part3_polymeric_liquids/13_reptation.ipynb) | plateau modulus $G_N^0$, 1D tube survival $\mu(t)$, contour-length fluctuations & 3.4-power law, discrete Rubinstein reptons, Doi–Edwards damping $h(\gamma)$ | 20 000-walker tube escape simulation, viscosity/compliance sum rules, repton scaling exponents, 400 000-ray Monte Carlo |
+| [14. Molecular weight distribution & branching](notebooks/part3_polymeric_liquids/14_blends.ipynb) | MWD moments, log-normal & Flory distributions, Rouse mixtures, linear vs double reptation, blend compliance & Cox–Merz curves, star arm retraction & dilution | closed moment identities, exact Rouse compliance sum rule, 400 000-pair entanglement MC, Kramers first-passage BD |
+| [15. Temperature & time–temperature superposition](notebooks/part3_polymeric_liquids/15_temperature.ipynb) | Doolittle free volume & WLF derivation, reference-temperature invariants, apparent activation energy, $b_T$, model-free master-curve shifting, Van Gurp–Palmen test | machine-precision WLF/Doolittle identities, 40-run noisy master-curve recovery, thermorheologically complex blend test |
+| [16. Project: from a polymer sample to its flow curve](notebooks/part3_polymeric_liquids/16_project.ipynb) | $M_v$, fluctuation-corrected double-reptation + Rouse strand spectrum, shifted flow curves, Weissenberg–Rabinowitsch capillary die pressure, uncertainty propagation | synthetic noisy isotherms reduced via Ch. 15, full reptation series kernel, tube steady shear vs Cox–Merz, MC vs linear sensitivities |
 
-Solutions: [Chapter 11](solutions/part3_polymeric_liquids/11_solutions.ipynb) · [Chapter 12](solutions/part3_polymeric_liquids/12_solutions.ipynb) · [Chapter 13](solutions/part3_polymeric_liquids/13_solutions.ipynb) · [Chapter 14](solutions/part3_polymeric_liquids/14_solutions.ipynb) · [Chapter 15](solutions/part3_polymeric_liquids/15_solutions.ipynb) · [Chapter 16](solutions/part3_polymeric_liquids/16_solutions.ipynb)
+Executed worked solutions (64 exercises): [01](solutions/part1_dilute_suspensions/01_solutions.ipynb) · [02](solutions/part1_dilute_suspensions/02_solutions.ipynb) · [03](solutions/part1_dilute_suspensions/03_solutions.ipynb) · [04](solutions/part1_dilute_suspensions/04_solutions.ipynb) · [05](solutions/part1_dilute_suspensions/05_solutions.ipynb) · [06](solutions/part2_concentrated_suspensions/06_solutions.ipynb) · [07](solutions/part2_concentrated_suspensions/07_solutions.ipynb) · [08](solutions/part2_concentrated_suspensions/08_solutions.ipynb) · [09](solutions/part2_concentrated_suspensions/09_solutions.ipynb) · [10](solutions/part2_concentrated_suspensions/10_solutions.ipynb) · [11](solutions/part3_polymeric_liquids/11_solutions.ipynb) · [12](solutions/part3_polymeric_liquids/12_solutions.ipynb) · [13](solutions/part3_polymeric_liquids/13_solutions.ipynb) · [14](solutions/part3_polymeric_liquids/14_solutions.ipynb) · [15](solutions/part3_polymeric_liquids/15_solutions.ipynb) · [16](solutions/part3_polymeric_liquids/16_solutions.ipynb).
 
-## The package
+## The package (`rheocomplex`)
 
-The core modules need NumPy alone.
+All 16 chapter modules depend on **NumPy alone** (verified in CI by an isolated pure-NumPy wheel job); SciPy is imported lazily only inside `rheocomplex.reference.settling_ode`, and Matplotlib only by `rheocomplex.plotting`.
 
 | Module | Chapter | Purpose |
 |---|---|---|
-| `rheocomplex.einstein` | 1 | closed Stokes field of a sphere in strain, surface traction, stresslet, Einstein and second-order laws, settling time, particle Reynolds number, window of a dilute test, intrinsic-viscosity extrapolation |
-| `rheocomplex.gap` | 2 | Stokes–Einstein coefficient, sedimentation length, settling Péclet number, steady and Gaussian profiles, relaxation time, migration number, finite-volume solver of the transport equation across a gap |
-| `rheocomplex.jeffery` | 3 | Jeffery's equation, planar closed solution, period, orbit constant, time fractions, exact rotational friction and rotary diffusion of a spheroid, planar steady distribution (quadrature and Fourier collocation), small-$\mathrm{Pe}$ limit, Brownian simulation of the orientation |
-| `rheocomplex.spheroid_stress` | 4 | resistance functions of a spheroid, coefficients of the particle stress, Galerkin solver for the orientation distribution in any linear flow (steady and time-dependent), intrinsic viscosity and normal stresses in shear, extensional viscosity from the Boltzmann distribution, dynamic viscosity |
-| `rheocomplex.drops` | 5 | Taylor viscosity, closed velocity and pressure fields in and around a drop, deformation, small-deformation shape equation and its steady state in shear, Runge–Kutta integration, particle stress to first order, first normal stress coefficient, dynamic viscosity, breakup estimate |
-| `rheocomplex.forces` | 6 | Debye length, Hamaker energy of two spheres and its limits, Poisson–Boltzmann mid-plane potential and pressure between plates, Derjaguin integral for spheres, closed double-layer formulas, DLVO sum, barrier, stability ratio, coagulation concentration, steric mixing energy, force groups |
-| `rheocomplex.hardspheres` | 7 | Krieger–Dougherty relation and its inverse, second-order coefficients, flow curve at given stress or rate, Carnahan–Starling equation of state and contact value, Brownian dynamics of hard spheres in shear with the collision stress, fit of the maximum packing |
-| `rheocomplex.packing` | 8 | ideal binary and multimodal packing, random close packing of one or two sizes by contraction, contact numbers, viscosity of bimodal suspensions (packing route and Farris), extensional viscosity of aligned fibres |
-| `rheocomplex.colloids` | 9 | screened Coulomb repulsion, distance of closest approach, Barker–Henderson diameter, effective volume fractions, coefficient of $\phi^2$ for charged spheres, low-shear viscosity, closest approach in shear, high-frequency modulus |
-| `rheocomplex.flocs` | 10 | particle–cluster and cluster–cluster aggregation on a lattice, fractal dimension, pair counts and correlation length, floc size at the gel point, exponents of modulus and limit of linearity, stiffness of a chain of bonds, structure-kinetics model of yield and thixotropy |
-| `rheocomplex.coils` | 11 | Monte Carlo sampling of ideal chains with exact averages, enumeration and pivot sampling of self-avoiding walks, Flory expansion factor, Flory–Fox, Huggins and Martin relations, overlap concentration and blob exponents |
-| `rheocomplex.chains` | 12 | Hookean dumbbell (moment equation, closed material functions, Brownian dynamics), Rouse and Zimm spectra, moduli, Flory constant, relaxation time from intrinsic viscosity, Brownian dynamics of a free-draining chain |
-| `rheocomplex.reptation` | 13 | plateau modulus, tube survival and linear viscoelastic functions of reptation, fluctuation correction, walker and repton simulations, strain measure with independent alignment, steady shear and extension integrals |
-| `rheocomplex.blends` | 14 | averages and model distributions, linear and double reptation spectra, viscosity, compliance and Cox–Merz flow curve of mixtures, Rouse mixtures, star contraction factor, arm retraction potential, first-passage times and star relaxation |
-| `rheocomplex.temperature` | 15 | Arrhenius and WLF shift factors, free-volume relations, change of reference, apparent activation energy, vertical shift, Fox–Flory relation, shifting of isotherms to a master curve, fits of shift factors |
-| `rheocomplex.sample` | 16 | from weight fractions to the melt spectrum (chain times, double reptation, strand modes), moduli, crossover, Cox–Merz flow curve, temperature shift of a spectrum, viscosity-average molar mass, flow rate and pressure drop in a capillary |
-| `rheocomplex.reference` | all | reference solutions used in the checks: Stokes flow about a sphere and about a spheroid by fundamental solutions (angular velocity, torque, stresslet), two-phase Stokes flow in and around a drop, settling with added mass, finite-difference Poisson–Boltzmann solution between plates, Hamaker energy by quadrature, shear modulus of a lattice by direct summation, stiffness of a chain of bonds from its equations of equilibrium (needs SciPy) |
-| `rheocomplex.plotting` | all | figure style and helpers (the only module that imports Matplotlib) |
+| `rheocomplex.einstein` | 1 | closed Stokes field of a sphere in strain, surface traction, stresslet, Einstein and Batchelor laws, settling time, particle Reynolds number, dilute test window, intrinsic-viscosity extrapolation |
+| `rheocomplex.gap` | 2 | Stokes–Einstein diffusivity, sedimentation length, settling Péclet number, steady exponential and Gaussian profiles, relaxation rate, Ho–Leal migration number, mass-conserving finite-volume transport solver |
+| `rheocomplex.jeffery` | 3 | Jeffery's equation, continuous planar trajectory, orbit period, constant $C$, flip/dwell time fractions, exact Perrin rotational friction & rotary diffusion, planar steady distributions (quadrature & spectral), small $\mathrm{Pe}$ limit, Brownian orientation dynamics |
+| `rheocomplex.spheroid_stress` | 4 | exact spheroid resistance functions & stress coefficients for $r \in (0, 10^9]$, spherical-harmonic Galerkin orientation solver (steady & transient), shear viscosity & normal stresses, exact Boltzmann extensional viscosity, oscillatory dynamic viscosity |
+| `rheocomplex.drops` | 5 | Taylor emulsion viscosity, closed interior/exterior two-phase Stokes velocity & pressure fields, small-deformation shape ODE & steady shear state, particle stress, $\psi_1$, dynamic moduli, Cox deformation, breakup estimate |
+| `rheocomplex.forces` | 6 | Debye length, Hamaker two-sphere attraction, nonlinear Poisson–Boltzmann midplane potential & disjoining pressure, Derjaguin sphere integral, analytical PB limits, DLVO barrier, Fuchs stability ratio, CCC, steric mixing potential |
+| `rheocomplex.hardspheres` | 7 | Krieger–Dougherty relation & inverse, quadratic pair coefficients, stress- and rate-controlled flow curves, Carnahan–Starling EOS & contact value, periodic hard-sphere Brownian dynamics with collision stress, $\phi_{\max}$ fitting |
+| `rheocomplex.packing` | 8 | Furnas ideal binary & multimodal packing, 3D random close-packing contraction simulator & contact numbers, bimodal Krieger–Dougherty and Farris viscosity models, aligned-fibre extensional viscosity |
+| `rheocomplex.colloids` | 9 | screened Coulomb potential, thermal closest approach & two-step iteration, Barker–Henderson effective diameter, effective volume fractions, Russel $\phi^2$ electroviscous coefficient, rate-dependent closest approach, lattice $G'_\infty$ |
+| `rheocomplex.flocs` | 10 | 3D particle–cluster and cluster–cluster lattice aggregation, radius-of-gyration & growth fractal dimensions, pair correlation & gel correlation length, strong/weak-link scaling exponents, bond-chain bending stiffness, thixotropic structure-kinetics ODE |
+| `rheocomplex.coils` | 11 | freely jointed & fixed-valence-angle chain sampling and exact moments, exact cubic-lattice SAW enumeration & pivot Monte Carlo, Flory expansion factor, Flory–Fox, Huggins & Martin equations, overlap concentration & semidilute blob scaling |
+| `rheocomplex.chains` | 12 | Hookean dumbbell conformation ODE, closed steady/start-up shear & extension material functions, ensemble Brownian dynamics, Rouse & preaveraged Zimm normal modes, dynamic moduli, Zimm–Flory constant $\Phi$ |
+| `rheocomplex.reptation` | 13 | plateau modulus $G_N^0$, Doi–Edwards tube survival series & dynamic moduli, contour-length fluctuation factor, 1D tube-walker & Rubinstein repton simulations, independent-alignment strain measure, damping function $h(\gamma)$, steady shear & extension stresses |
+| `rheocomplex.blends` | 14 | MWD averages $M_n, M_w, M_z, M_{z+1}$, log-normal & Flory distributions, linear & double-reptation spectra, blend viscosity, compliance & Cox–Merz flow curves, Rouse blend compliance, star contraction, arm-retraction potential & Kramers first-passage times |
+| `rheocomplex.temperature` | 15 | Arrhenius, WLF & Doolittle free-volume shift factors, reference-temperature transformation, apparent activation energy, density-temperature vertical shift $b_T$, Fox–Flory $T_g(M)$, automated pairwise master-curve shifting, WLF/Arrhenius regression |
+| `rheocomplex.sample` | 16 | viscosity-average molar mass, fluctuation-corrected chain disengagement times, double-reptation + Rouse strand melt spectrum, dynamic moduli & crossover, Cox–Merz flow curves, temperature shifting, Weissenberg–Rabinowitsch capillary flow rate & pressure drop |
+| `rheocomplex.reference` | all | independent verification solvers: 3D Stokes MFS for rigid spheres, spheroids, and two-phase deformable drops; added-mass settling ODE (SciPy); 6D Hamaker sphere quadrature; Newton FD Poisson–Boltzmann solver; Haar-averaged FCC lattice shear modulus; exact 2D bond-chain equilibrium |
+| `rheocomplex.plotting` | all | 180-DPI publication figure style, boxed 1.0 pt axes, 4-side inward ticks, boundary-aware `panel_label`, `slope_triangle`, `figure`, and the 14-stop `josey2024` / `josey2024_r` colormap (Josey et al., *Nature* 636, 635–639, 2024) |
 
 ## Repository layout
 
+```text
+rheocomplex/          16 pure-NumPy physics modules + reference.py + plotting.py (Matplotlib)
+notebooks/part1..3/   16 executed chapter notebooks (180 DPI, Colab-ready)
+solutions/part1..3/   16 executed worked-solution notebooks (64 exercises)
+tests/                pytest chapter, regression, pure-NumPy isolation, and notebook hygiene suites
+scripts/              180-DPI gallery extractor (make_gallery.py) & 3-GIF generator (make_animations.py)
+docs/                 MyST intro, notation dictionary, independent checks of Macosko (1994), verified references, images
+.github/workflows/    3-OS x Python 3.10-3.14 CI, pure-NumPy wheel/sdist gates, lint, notebooks & Pages
+myst.yml              Jupyter Book 2 configuration
 ```
-rheocomplex/    package          notebooks/    executed chapters
-solutions/      executed solutions        tests/        pytest
-docs/           intro, notation, references, errata check, images
-scripts/        gallery script            .github/      workflows
-```
-
-## Suggested references
-
-The book on which this project is based: Macosko, C. W. (1994). *Rheology: Principles, Measurements, and Applications.* Wiley-VCH, New York ([author's page](https://macosko.cems.umn.edu/macosko-textbooks), [publisher's page](https://www.wiley.com/en-us/shop/polymer-science-technology-general/rheology-principles-measurements-and-applications-p-9780471185758)).
-
-The original papers and the other books are listed in [docs/references.md](docs/references.md).
 
 ## Companion books
 
-- [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing): the measurement of rheological properties and the correction of instrument formulas.
-- [computational-rheology-fundamentals](https://github.com/ktwyw/computational-rheology-fundamentals):
-  Volume I of the Computational Rheology trilogy: constitutive laws, channel flows, viscoelastic memory
-  and inverse checks.
-- [computational-rheology-applied](https://github.com/ktwyw/computational-rheology-applied): Volume II: constitutive
-  models, Brownian dynamics, log-conformation solvers, yield-stress flow, suspensions and microrheology.
-- [computational-rheology-advanced](https://github.com/ktwyw/computational-rheology-advanced): Volume III: viscoelastic
-  partial differential equations, mixed and spectral elements, benchmarks and mesoscopic melts.
-- [onsager-variational-methods](https://github.com/ktwyw/onsager-variational-methods): variational methods
-  in soft matter.
+**Rheology & Polymer Fluid Mechanics Series**
+
+| Repository | Focus |
+|---|---|
+| [computational-rheology-fundamentals](https://github.com/ktwyw/computational-rheology-fundamentals) | *Computational Rheology Trilogy, Vol. I* — constitutive laws, channel flows, linear viscoelastic memory, Prony identifiability, and inverse checks |
+| [computational-rheology-applied](https://github.com/ktwyw/computational-rheology-applied) | *Computational Rheology Trilogy, Vol. II* — frame-indifferent tensor models, Brownian dynamics, shear banding, yield-stress ADMM, log-conformation viscoelastic flow, and suspensions |
+| [computational-rheology-advanced](https://github.com/ktwyw/computational-rheology-advanced) | *Computational Rheology Trilogy, Vol. III* — viscoelastic PDEs, mixed & spectral elements, curvilinear benchmarks, and mesoscopic melts |
+| [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) | Rheological measurement, working equations, corrections, instrument dynamics, and signal analysis across 18 chapters (following Macosko, 1994, Ch. 5–8) |
+| **rheology-complex-fluids** *(this repo)* | Microstructural rheology of dilute & concentrated suspensions, emulsions, colloids, fractal gels, polymer solutions, and entangled melts across 16 chapters (following Macosko, 1994, Ch. 10–11) |
+
+**Polymer processing & scientific computing companions**
+
+- [sheet-die-design](https://github.com/ktwyw/sheet-die-design) · [screw-extrusion](https://github.com/ktwyw/screw-extrusion) · [melt-printing](https://github.com/ktwyw/melt-printing): learning polymer extrusion and filament printing by computing.
+- [onsager-variational-methods](https://github.com/ktwyw/onsager-variational-methods): variational methods in soft matter.
+- [engbayesopt](https://github.com/ktwyw/engbayesopt): Bayesian optimization for engineering design and scientific discovery.
 
 ## Scope and limitations
 
-- **Chapter 1.** Rigid spheres in a Newtonian liquid at zero Reynolds number, without Brownian motion or interactions for the Einstein law; the coefficients 6.2 and 7.6 of the $\phi^2$ term are literature values and not recomputed; the inertial correction is not computed, and the limits of the dilute window are rules of thumb, partly assumed; the suspensions of the application are assumed, and the data synthetic.
-- **Chapter 2.** Non-interacting spheres with the Stokes–Einstein coefficient at 298.15 K (assumed) in a uniform gap; no hindered settling, no wall effect on mobility; the migration number of Ho and Leal is quoted, not derived, and the drift toward the centre is an assumed linear form; the cell, the latex and the glass beads are assumed.
-- **Chapter 3.** Rigid spheroids in a Newtonian liquid at zero Reynolds number, without interactions or walls; the planar model is an idealisation and the three-dimensional distribution is computed by simulation only up to $\mathrm{Pe}=10$ (the large-$\mathrm{Pe}$ drift between orbits is not analysed); real rods and fibres are cylinders, not spheroids; the rod, the fibre and the liquids of the application are assumed.
-- **Chapter 4.** Rigid spheroids in a Newtonian liquid, dilute in the sense that rods do not meet (roughly $\phi<\pi/6r^2$, assumed); real rods and platelets are not spheroids; results at $\mathrm{Pe}>100$ need more harmonics than the default; flexible particles, polydispersity and non-Brownian steady states are not treated; the rod, the platelets and their liquids are assumed.
-- **Chapter 5.** Dilute emulsion of two Newtonian liquids with a clean interface and small deformation (quantitative for $D$ below about 0.2); no surfactant effects, coalescence, or second-order terms (second normal stress difference, rate dependence in extension); the breakup criterion is an order-of-magnitude estimate; the emulsion, the blend and the bubbly syrup are assumed.
-- **Chapter 6.** Pair potentials of equal spheres: unretarded Hamaker attraction, constant-potential double layers in a symmetric electrolyte with the Derjaguin approximation ($\kappa a\gg1$), and a mixing model of polymer layers at slight overlap; no hydrodynamic resistance, depletion, charge regulation or specific ion effects; Hamaker constants, potentials and layer properties are assumed, and predictions of stability are estimates.
-- **Chapter 7.** Equal hard spheres with Brownian motion; Eq. (7.1) and the flow curve are empirical, with $\phi_{\max}=0.63$ and 0.71 and an assumed critical reduced stress of 0.04; no shear thickening, crystallisation, glass transition or normal stresses; the simulation has no hydrodynamic interactions and only 108 spheres; the latex is assumed.
-- **Chapter 8.** Frictionless spheres of one or two sizes without colloidal forces; the ideal packing formula is an upper bound for finite size ratios; the simulated packings depend on the contraction rate and contain few large spheres; the viscosity carries the sensitivity of Eq. (7.1) near $\phi_{\max}$; the fibre results rest on two reported packing fractions and on aligned straight fibres; the target viscosity of the application is assumed.
-- **Chapter 9.** Effective hard-sphere description of repulsive particles (reliable for $\kappa a$ above about 5 and below the arrest concentration); weak-overlap potential with an assumed constant surface potential; Eq. (9.4) is quoted and contains far-field hydrodynamics only; the shear-thinning estimate has an assumed numerical factor; the modulus assumes affine deformation of twelve neighbours; no primary electroviscous effect, no deformable layers, no colloidal-crystal dynamics.
-- **Chapter 10.** Scaling relations for gels of fractal flocs: exponents only, with assumed $D$ and $x$, valid while the flocs are much larger than a particle (below about 10% by volume); lattice simulations with rigid irreversible bonds, without rotation, restructuring, sedimentation or hydrodynamics (dimensions within 6% of published values); the yield-stress exponent rests on $\sigma_y\approx G\gamma_c$; the structure-kinetics model has one structural variable, assumed parameters and no elasticity below yield.
-- **Chapter 11.** Flexible chains only, long enough for the random-walk limit (above about 50 bonds); excluded volume on a lattice (universal exponent, non-universal prefactors); the Flory equation is a one-constant interpolation; the intrinsic viscosity treats the coil as an impermeable sphere with an empirical $\Phi$; overlap and semidilute relations are scaling laws without prefactors; all parameters of the polystyrene-like example are assumed.
-- **Chapter 12.** Hookean springs: viscosity and $\Psi_1$ independent of shear rate, $\Psi_2=0$, unbounded stretching in extension for $Wi\ge1/2$ (valid for $Wi$ below about one in shear); pre-averaged hydrodynamic interaction without excluded volume (theta conditions); independent chains ($c[\eta]\ll1$); the high-frequency end of bead–spring spectra is an artefact of the number of beads.
-- **Chapter 13.** Monodisperse linear chains with more than about ten entanglements; pure reptation overestimates times and viscosities (fluctuation correction is a one-term estimate that overcorrects below $Z\approx10$); fixed tube (no constraint release); independent alignment and no chain stretch, so the steady-shear maximum, the slope $-3/2$ and the bounded tensile stress are artefacts; $M_e$ without the factor 4/5; all material values assumed.
-- **Chapter 14.** From a known distribution to rheology only. Double reptation needs all components entangled and not too far apart in length (no constraint release beyond the rule); computed compliances of broad samples are trends; the flow curve rests on the empirical Cox–Merz rule; the star model uses one diffusion coefficient for the arm end and underestimates the exponential coefficient for short arms; combs, trees and nonlinear effects of branching are not treated.
-- **Chapter 15.** Thermorheologically simple materials only (one friction coefficient): not blends with different glass temperatures, block copolymers, structured or crystallising systems, or data close to $T_g$; WLF constants are correlated, tied to a reference temperature and reliable from $T_g$ to about $T_g+100$ K; free-volume values assume $B=1$; synthetic data with constant relative noise and no instrument artefacts.
-- **Chapter 16.** A consistent estimate from assumed molecular data, not a prediction: linear chains with one friction coefficient, an assumed log-normal distribution, a simple crossover to Rouse behaviour below four entanglements, the Cox–Merz rule (the tube model itself gives up to 60% less at high rates), no entrance loss, pressure dependence or viscous heating in the die, and wall stresses near the plateau modulus are outside the model.
+- **Part I (Dilute suspensions & emulsions, Ch. 1–5):** Creeping Newtonian suspending liquids with $\mathrm{Re}_p \ll 1$ in the dilute non-interacting regime where $\phi \ll 1$ for spheres and $\phi \lesssim \pi/(6r^2)$ for slender rods, uniform gaps without hindered settling or wall-mobility corrections, axisymmetric rigid spheroids rather than blunt cylinders, and clean-interface small-deformation drops with $D \lesssim 0.2$ (without Marangoni surfactant stresses or coalescence).
+- **Part II (Concentrated & colloidal suspensions, Ch. 6–10):** Pairwise unretarded Hamaker, symmetric-electrolyte constant-potential Derjaguin with $\kappa a \gg 1$, and slight-overlap steric potentials; empirical Krieger–Dougherty plateaus with $\phi_{\max}=0.63$ and $0.71$ (without hydrocluster shear thickening or colloidal glass dynamics); frictionless sphere packings; effective hard-sphere mappings below arrest; and rigid lattice aggregation plus single-parameter scalar structure kinetics for thixotropic gels.
+- **Part III (Polymeric liquids & melts, Ch. 11–16):** Long flexible chains with $n \gtrsim 50$, lattice excluded-volume scaling, and Flory interpolation; Hookean bead–spring chains with preaveraged Zimm hydrodynamic interaction (theta conditions, unbounded stretch for $\mathrm{Wi} \ge 1/2$, discrete bead cut-off at high frequency); Doi–Edwards independent-alignment reptation without convective constraint release or chain stretch; double reptation for entangled components of comparable length with empirical Cox–Merz shear thinning; thermorheologically simple amorphous melts above $T_g$; and isothermal developed capillary die flow without entrance loss or wall slip (covered in `rheometry-by-computing` and the *Computational Rheology Trilogy*).
 
 ## Roadmap
 
-The book is complete with Chapter 16. A further book in the same form, on constitutive laws, is in preparation. Corrections and suggestions are welcome through the issue tracker.
+The 16-chapter core book and its 64 worked solutions are complete, and together with [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) and the [Computational Rheology Trilogy](https://github.com/ktwyw/computational-rheology-fundamentals) (Volumes I–III) form a unified computational curriculum across rheological measurement, complex-fluid microstructure, and viscoelastic continuum mechanics. Possible future additions to `rheology-complex-fluids` include:
+
+- Stokesian Dynamics pair-lubrication benchmarks extending Chapter 7's hard-sphere Brownian dynamics into hydrocluster shear thickening.
+- Convective constraint release (CCR) and chain-stretch tube equations (Marrucci–Ianniruberto / Rolie-Poly) extending Chapter 13's basic Doi–Edwards tube model to fast extensional flows.
+- Experimental SEC + SAOS benchmark datasets on narrow and bimodal polystyrenes and polybutadienes run through the Chapter 14–16 double-reptation pipeline.
+
+Corrections, additional textbook checks, and suggestions are welcome through the [issue tracker](https://github.com/ktwyw/rheology-complex-fluids/issues).
 
 ## Author
 
-Yanwei Wang, yanwei.wang@nu.edu.kz, ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833).
+Yanwei Wang · Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University, Astana, Kazakhstan  
+[yanwei.wang@nu.edu.kz](mailto:yanwei.wang@nu.edu.kz) · [NU Research Portal](https://research.nu.edu.kz/en/persons/yanwei-wang/) · ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833) · GitHub [@ktwyw](https://github.com/ktwyw)
 
 ## Citing
 
-See `CITATION.cff`.
+If you use this book or `rheocomplex` in teaching or research, please cite it using [CITATION.cff](CITATION.cff):
+
+```bibtex
+@software{wang2026rheocomplex,
+  author  = {Wang, Yanwei},
+  title   = {Rheology of Complex Fluids by Computing},
+  version = {1.1.0},
+  year    = {2026},
+  url     = {https://github.com/ktwyw/rheology-complex-fluids}
+}
+```
 
 ## License
 
-Code: MIT (`LICENSE`). Text, figures and notebook outputs: CC BY 4.0 (`DATA_LICENSE.md`).
+- **Code (`rheocomplex/`, `tests/`, `scripts/`, notebook code cells):** [MIT License](LICENSE).
+- **Text, figures, animations, and notebook outputs:** [CC BY 4.0](DATA_LICENSE.md). See [DATA_LICENSE.md](DATA_LICENSE.md) for third-party attribution (including the colormap adapted from Josey et al., *Nature* 636, 635–639, 2024).

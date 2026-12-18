@@ -7,7 +7,8 @@ from rheocomplex import reference as ref
 
 def _strain(seed=1):
     rng = np.random.default_rng(seed)
-    E = rng.normal(size=(3, 3)); E = 0.5 * (E + E.T)
+    E = rng.normal(size=(3, 3))
+    E = 0.5 * (E + E.T)
     return E - np.trace(E) / 3 * np.eye(3)
 
 
@@ -69,11 +70,14 @@ def test_intrinsic_viscosity_extrapolation_noise_free():
 def test_fundamental_solutions_reproduce_stresslet_and_rotation():
     E = _strain()
     F, ys, om, S, res = ref.mfs_sphere(E, 200, 400)
+    assert res < 1e-3 and np.abs(om).max() < 1e-6
     assert np.abs(S - 20 * np.pi / 3 * E).max() / (20 * np.pi / 3 * np.abs(E).max()) < 1e-6
     x = ref.sphere_points(20) * 3.0
     assert np.abs(x @ E.T + ref.mfs_velocity(x, F, ys) - ein.total_velocity(x, E)).max() < 1e-4
-    L = np.zeros((3, 3)); L[0, 1] = 1.0
-    F, ys, om, S, res = ref.mfs_sphere(L, 200, 400)
+    L = np.zeros((3, 3))
+    L[0, 1] = 1.0
+    _, _, om, S, res = ref.mfs_sphere(L, 200, 400)
+    assert res < 1e-3
     assert om[2] == pytest.approx(-0.5, abs=1e-7)
     assert S[0, 1] == pytest.approx(0.5 * 20 * np.pi / 3, rel=1e-6)
 

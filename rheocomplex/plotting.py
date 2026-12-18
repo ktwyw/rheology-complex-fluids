@@ -1,6 +1,6 @@
 """Publication figure style shared across all notebooks and gallery scripts.
 
-Follows the house visual design of the other books in this series (identical to rheometrics.plotting):
+Follows the house visual design of the other books in this series:
 boxed four-spine axes (1.0 pt), inward major and minor ticks on all four sides,
 frameless legends, constrained layout, bold in-axes ``(a)``, ``(b)`` panel labels,
 at most two panels per row, and the 14-stop diverging palette adapted from
@@ -9,11 +9,11 @@ Josey, S. A. et al., Nature 636, 635-639 (2024), https://doi.org/10.1038/s41586-
 
 from __future__ import annotations
 
-from cycler import cycler
 import matplotlib as mpl
-from matplotlib.colors import LinearSegmentedColormap
 import matplotlib.pyplot as plt
 import numpy as np
+from cycler import cycler
+from matplotlib.colors import LinearSegmentedColormap
 
 # 14-stop diverging RGB palette adapted from Josey, S. A. et al., Nature 636, 635-639 (2024)
 # (cool plum -> indigo -> cobalt -> cerulean -> pale ice -> pale peach -> coral -> crimson -> carmine).
@@ -41,8 +41,11 @@ JOSEY_CMAP = LinearSegmentedColormap.from_list(
     [(r / 255.0, g / 255.0, b / 255.0) for r, g, b in JOSEY_RGB],
     N=256,
 )
+JOSEY_CMAP_R = JOSEY_CMAP.reversed("josey2024_r")
 if "josey2024" not in mpl.colormaps:
     mpl.colormaps.register(JOSEY_CMAP, name="josey2024")
+if "josey2024_r" not in mpl.colormaps:
+    mpl.colormaps.register(JOSEY_CMAP_R, name="josey2024_r")
 
 COLORS = {
     "plum": JOSEY_COLORS[0],       # #802e80
@@ -91,16 +94,17 @@ _ORDERED = {
 }
 
 __all__ = [
-    "JOSEY_RGB",
-    "JOSEY_COLORS",
-    "JOSEY_CMAP",
     "COLORS",
+    "JOSEY_CMAP",
+    "JOSEY_CMAP_R",
+    "JOSEY_COLORS",
+    "JOSEY_RGB",
     "LINE_CYCLE",
+    "figure",
     "palette",
-    "use_style",
     "panel_label",
     "slope_triangle",
-    "figure",
+    "use_style",
 ]
 
 
@@ -117,10 +121,10 @@ def palette(n: int) -> list[str]:
     return [mpl.colors.to_hex(JOSEY_CMAP(float(t))) for t in ts]
 
 
-def use_style() -> None:
+def use_style(dpi: int = 180) -> None:
     """Configure Matplotlib with boxed axes, inward 4-side ticks, constrained layout, and Josey 2024 colors."""
     mpl.rcParams.update({
-        "figure.dpi": 110,
+        "figure.dpi": dpi,
         "savefig.dpi": 200,
         "figure.constrained_layout.use": True,
         "axes.prop_cycle": cycler(color=LINE_CYCLE),
@@ -153,12 +157,17 @@ def use_style() -> None:
     })
 
 
-def panel_label(ax, text: str, x: float = 0.03, y: float = 0.95, **kw) -> None:
-    """Place a bold panel label such as ``'(a)'`` or ``'(b)'`` inside the axes."""
-    ha = kw.pop("ha", "left")
-    va = kw.pop("va", "top")
+def panel_label(ax, text: str, x: float = 0.03, y: float = 0.95, **kw):
+    """Place a bold panel label such as ``'(a)'`` or ``'(b)'`` inside the axes.
+
+    Vertical alignment defaults to ``'bottom'`` when ``y < 0.5`` (preventing clipping
+    into the bottom spine/ticks) and ``'top'`` otherwise; horizontal alignment switches
+    to ``'right'`` when ``x > 0.9`` so far-right labels stay inside the right spine.
+    """
+    ha = kw.pop("ha", "right" if x > 0.9 else "left")
+    va = kw.pop("va", "bottom" if y < 0.5 else "top")
     fontweight = kw.pop("fontweight", "bold")
-    ax.text(x, y, text, transform=ax.transAxes, ha=ha, va=va, fontweight=fontweight, **kw)
+    return ax.text(x, y, text, transform=ax.transAxes, ha=ha, va=va, fontweight=fontweight, **kw)
 
 
 def slope_triangle(
@@ -172,6 +181,16 @@ def slope_triangle(
     color: str = "#555555",
 ) -> None:
     """Draw a compact power-law slope triangle on log-log axes anchored at ``(x0, y0)``."""
+    if not (
+        np.isfinite(x0)
+        and x0 > 0.0
+        and np.isfinite(y0)
+        and y0 > 0.0
+        and np.isfinite(slope)
+        and np.isfinite(width_decades)
+        and width_decades > 0.0
+    ):
+        raise ValueError("x0, y0, width_decades must be positive finite numbers and slope finite")
     x1 = x0 * (10.0 ** width_decades)
     y1 = y0 * (10.0 ** (slope * width_decades))
     tx = float(np.sqrt(x0 * x1))
@@ -211,6 +230,9 @@ def slope_triangle(
 
 def figure(nrows: int = 1, ncols: int = 1, width: float = 6.6, height: float = 2.8, **kw):
     """Return ``(fig, axes)`` in the book's standard publication size (at most 2 panels per row)."""
-    if ncols > 2:
-        raise ValueError("never more than two panels in a row")
-    return plt.subplots(nrows, ncols, figsize=(width, height), **kw)
+    if isinstance(nrows, bool) or not isinstance(nrows, int) or nrows < 1:
+        raise ValueError("nrows must be an integer >= 1")
+    if isinstance(ncols, bool) or not isinstance(ncols, int) or ncols not in (1, 2):
+        raise ValueError("ncols must be 1 or 2 (never more than two panels in a row)")
+    figsize = kw.pop("figsize", (width, height))
+    return plt.subplots(nrows, ncols, figsize=figsize, **kw)

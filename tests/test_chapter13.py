@@ -67,7 +67,8 @@ def test_repton_model_equilibrium_and_scaling():
         assert o["survival"][0] == 1.0 and np.all(np.diff(o["survival"]) <= 1e-12)
         half = len(o["time"]) // 4
         D = np.polyfit(o["time"][half:], o["msd"][half:], 1)[0] / 2
-        S = o["survival"]; m = (S < 0.3) & (S > 0.03)
+        S = o["survival"]
+        m = (S < 0.3) & (S > 0.03)
         out[N] = (D, -1 / np.polyfit(o["time"][m], np.log(S[m]), 1)[0])
     assert np.log(out[8][0] / out[16][0]) / np.log(2) == pytest.approx(1.0, abs=0.35)
     assert np.log(out[16][1] / out[8][1]) / np.log(2) == pytest.approx(3.0, abs=0.5)
@@ -81,7 +82,8 @@ def test_strain_measure_limits():
     q = rp.shear_strain_measure(g, n=64)
     assert q[:, 1] == pytest.approx(g * q[:, 0], rel=1e-3)                     # Lodge-Meissner
     for gk, row in zip(g[:3], q[:3]):
-        E = np.eye(3); E[0, 1] = gk
+        E = np.eye(3)
+        E[0, 1] = gk
         Q = rp.orientation_tensor(E, 96)
         assert Q[0, 1] == pytest.approx(row[0], rel=2e-3)
         assert np.trace(Q) == pytest.approx(0.0, abs=1e-10)

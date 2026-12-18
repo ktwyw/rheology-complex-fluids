@@ -37,18 +37,29 @@ def peclet(h, a, delta_rho, eta, T=T_ROOM, g=9.81):
 
 
 def radius_for_peclet(pe, h, delta_rho, eta, T=T_ROOM, g=9.81):
-    """Radius at which the settling Peclet number of a gap h equals pe (Pe is proportional to a^4)."""
+    """Radius at which the settling Peclet number of a gap h equals pe (Pe is proportional to a^3)."""
+    if h <= 0 or eta <= 0 or T <= 0 or g <= 0 or delta_rho == 0:
+        raise ValueError("h, eta, T and g must be positive and delta_rho non-zero")
+    pe_arr = np.asarray(pe, dtype=float)
+    if np.any(pe_arr < 0):
+        raise ValueError("pe must be non-negative")
     # Pe = h * (2 drho g a^2 / (9 eta)) * 6 pi eta a / (kT) = 4 pi drho g h a^3 / (3 kT)  -> a^3
-    return (3 * KB * T * pe / (4 * np.pi * abs(delta_rho) * g * h)) ** (1 / 3)
+    out = (3 * KB * T * pe_arr / (4 * np.pi * abs(delta_rho) * g * h)) ** (1 / 3)
+    return float(out) if np.ndim(pe) == 0 else out
 
 
 def steady_settling_profile(y, h, pe):
     """Steady concentration c / c_mean of settling particles with diffusion: pe exp(-pe y/h) / (1 - exp(-pe)).
-    Gravity points towards y = 0; pe may be zero (uniform)."""
+    Gravity points towards y = 0; pe may be zero (uniform) or negative (buoyant creaming)."""
+    if h <= 0:
+        raise ValueError("h must be positive")
     y = np.asarray(y, dtype=float)
-    if abs(pe) < 1e-12:
-        return np.ones_like(y)
-    return pe * np.exp(-pe * y / h) / (-np.expm1(-pe))
+    eta_y = y / h
+    if abs(pe) < 1e-8:
+        return 1.0 - pe * (eta_y - 0.5) + pe**2 * (0.5 * eta_y**2 - 0.5 * eta_y + 1.0 / 12.0)
+    if pe > 0:
+        return pe * np.exp(-pe * eta_y) / (-np.expm1(-pe))
+    return (-pe) * np.exp(pe * (1.0 - eta_y)) / (-np.expm1(pe))
 
 
 def relaxation_time(h, D, v):
@@ -70,11 +81,15 @@ def steady_profile_from_drift(drift, D, h, n=2001):
 def gaussian_profile(y, h, lam):
     """Steady profile exp(-lam xi^2) / mean for the linear drift v = -V xi, xi = 2y/h - 1, lam = V h / (4 D)
     (drift towards the centre when lam > 0)."""
+    if h <= 0:
+        raise ValueError("h must be positive")
     y = np.asarray(y, dtype=float)
     xi = 2 * y / h - 1
     xs = np.linspace(-1, 1, 20001)
-    mean = np.sum(0.5 * (np.exp(-lam * xs[1:] ** 2) + np.exp(-lam * xs[:-1] ** 2)) * np.diff(xs)) / 2
-    return np.exp(-lam * xi**2) / mean
+    shift = 0.0 if lam >= 0 else -lam
+    fs = np.exp(-lam * xs**2 - shift)
+    mean = np.sum(0.5 * (fs[1:] + fs[:-1]) * np.diff(xs)) / 2
+    return np.exp(-lam * xi**2 - shift) / mean
 
 
 def ho_leal_K(rho_p, u_bar, a, h, T=T_ROOM):
@@ -107,6 +122,8 @@ def solve_transport(c0, D, v, h, t_end, dt, theta=0.5, save_times=()):
     c0 holds the n cell averages at t = 0; v is a number or a function of y evaluated at the cell faces.
     Central fluxes, second order in space; theta = 0.5 (Crank-Nicolson, second order in time) or 1 (backward
     Euler).  The total of c is conserved to rounding.  Returns (y cell centres, c at t_end, list of c at save_times)."""
+    if D <= 0 or h <= 0 or dt <= 0 or t_end < 0:
+        raise ValueError("D, h and dt must be positive and t_end non-negative")
     c = np.array(c0, dtype=float)
     n = len(c)
     d = h / n
@@ -114,7 +131,9 @@ def solve_transport(c0, D, v, h, t_end, dt, theta=0.5, save_times=()):
     yf = np.arange(1, n) * d
     vf = np.full(n - 1, float(v)) if np.isscalar(v) else np.asarray(v(yf), dtype=float)
     # flux at interior face i+1/2:  J = v (c_i + c_{i+1})/2 - D (c_{i+1} - c_i)/d ;  dc_i/dt = -(J_{i+1/2} - J_{i-1/2})/d
-    a_lo = np.zeros(n); a_di = np.zeros(n); a_up = np.zeros(n)   # dc/dt = A c
+    a_lo = np.zeros(n)
+    a_di = np.zeros(n)
+    a_up = np.zeros(n)
     for i in range(n - 1):                                         # face between i and i+1
         # -J/d contributes to cell i, +J/d to cell i+1
         a_di[i] += -(vf[i] / 2 + D / d) / d
@@ -124,12 +143,14 @@ def solve_transport(c0, D, v, h, t_end, dt, theta=0.5, save_times=()):
     nsteps = int(round(t_end / dt))
     if abs(nsteps * dt - t_end) > 1e-9 * max(t_end, dt):
         raise ValueError("t_end must be a multiple of dt")
-    saves = {int(round(t / dt)): t for t in save_times}
-    out = []
+    save_steps = [int(round(t / dt)) for t in save_times]
+    wanted = set(save_steps)
+    saved = {0: c.copy()} if 0 in wanted else {}
     lo, di, up = -theta * dt * a_lo[1:], 1 - theta * dt * a_di, -theta * dt * a_up[:-1]
     for k in range(1, nsteps + 1):
         rhs = c + (1 - theta) * dt * (a_di * c + np.r_[0.0, a_lo[1:] * c[:-1]] + np.r_[a_up[:-1] * c[1:], 0.0])
         c = _thomas(lo, di, up, rhs)
-        if k in saves:
-            out.append(c.copy())
+        if k in wanted:
+            saved[k] = c.copy()
+    out = [saved[s].copy() for s in save_steps if s in saved]
     return yc, c, out

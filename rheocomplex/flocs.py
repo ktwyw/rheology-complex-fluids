@@ -30,7 +30,8 @@ def particle_cluster_aggregate(N=3000, seed=1, walkers=256):
     pts = [np.zeros(3, int)]
     rmax = 1.0
     def launch(k):
-        v = rng.normal(size=(k, 3)); v /= np.linalg.norm(v, axis=1, keepdims=True)
+        v = rng.normal(size=(k, 3))
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
         return np.round(v * (rmax + 5)).astype(int)
     w = launch(walkers)
     while len(pts) < N:
@@ -44,7 +45,8 @@ def particle_cluster_aggregate(N=3000, seed=1, walkers=256):
         if hit.any():
             for p in w[hit]:
                 if not occ[p[0] + M, p[1] + M, p[2] + M] and len(pts) < N:
-                    add(p.copy()); pts.append(p.copy())
+                    add(p.copy())
+                    pts.append(p.copy())
                     rmax = max(rmax, float(np.sqrt(np.sum(p * p))))
             if rmax + 30 > M:
                 raise RuntimeError("grid too small")
@@ -155,7 +157,10 @@ def mass_radius_dimension(x, r_min=3.0, r_max_fraction=0.6, n=12):
     d = np.sqrt(np.sum((x - x.mean(axis=0)) ** 2, axis=1))
     r = np.geomspace(r_min, r_max_fraction * d.max(), n)
     Nr = np.array([np.sum(d <= ri) for ri in r], float)
-    return power_law_fit(r, Nr)[0], r, Nr
+    mask = Nr > 0
+    if mask.sum() < 2:
+        raise ValueError("need at least two non-empty radial shells for power-law fit")
+    return power_law_fit(r[mask], Nr[mask])[0], r, Nr
 
 
 def floc_volume_fraction(phi, R_over_a, D):
@@ -219,7 +224,10 @@ def evolve_structure(t, rate_of_t, lam0, k_build, k_break):
     lam = [lam0]
     for t0, t1 in zip(t[:-1], t[1:]):
         h, l = t1 - t0, lam[-1]
-        k1 = f(t0, l); k2 = f(t0 + h / 2, l + h / 2 * k1); k3 = f(t0 + h / 2, l + h / 2 * k2); k4 = f(t1, l + h * k3)
+        k1 = f(t0, l)
+        k2 = f(t0 + h / 2, l + h / 2 * k1)
+        k3 = f(t0 + h / 2, l + h / 2 * k2)
+        k4 = f(t1, l + h * k3)
         lam.append(l + h / 6 * (k1 + 2 * k2 + 2 * k3 + k4))
     return np.array(lam)
 
@@ -231,16 +239,25 @@ def chain_stiffness(points, direction, kappa=1.0):
     F sum_i s_i^2 / kappa, with s_i the distance of joint i from the line of the force (Kantor and Webman 1984).
     'points' are the joint positions in the plane of bending (n by 2), the first one clamped."""
     p = np.asarray(points, float)
-    d = np.asarray(direction, float); d = d / np.linalg.norm(d)
+    d = np.asarray(direction, float)
+    norm_d = float(np.linalg.norm(d))
+    if norm_d == 0.0:
+        raise ValueError("direction must be non-zero")
+    d = d / norm_d
     rel = p[-1] - p[:-1]
     s = rel[:, 0] * d[1] - rel[:, 1] * d[0]
-    return kappa / float(np.sum(s * s))
+    denom = float(np.sum(s * s))
+    if denom == 0.0:
+        return np.inf
+    return kappa / denom
 
 
 def growth_dimension(x, n_min=30, n=12):
     """Fractal dimension of a particle-cluster aggregate from its growth: the radius of gyration of the first
     k particles (in the order in which they arrived) against k.  Returns (D, k, R_g(k))."""
     x = np.asarray(x, float)
+    if n_min < 2 or len(x) <= n_min:
+        raise ValueError("need n_min >= 2 and len(x) > n_min")
     k = np.unique(np.geomspace(n_min, len(x), n).astype(int))
     rg = np.array([radius_of_gyration(x[:ki]) for ki in k])
     return power_law_fit(rg, k)[0], k, rg
@@ -249,14 +266,16 @@ def growth_dimension(x, n_min=30, n=12):
 def pair_count(x, box, r):
     """Mean number of other particles within the distance r of a particle, in a periodic box."""
     x = np.asarray(x, float)
-    r = np.asarray(r, float)
-    count = np.zeros(len(r))
+    scalar = np.ndim(r) == 0
+    r_arr = np.atleast_1d(np.asarray(r, float))
+    count = np.zeros(len(r_arr))
     for i in range(0, len(x), 400):
         d = x[i:i + 400, None, :] - x[None, :, :]
         d -= box * np.round(d / box)
         dist = np.sort(np.sqrt(np.sum(d * d, axis=-1)).ravel())
-        count += np.searchsorted(dist, r, side="right")
-    return count / len(x) - 1
+        count += np.searchsorted(dist, r_arr, side="right")
+    out = count / len(x) - 1
+    return float(out[0]) if scalar else out
 
 
 def correlation_length(r, count, phi, level=2.0):
@@ -279,5 +298,6 @@ def random_walk_chain(n, rng):
         k = int(rng.integers(0, 4))
         if (k + 2) % 4 == last:
             continue
-        pts.append(pts[-1] + steps[k]); last = k
+        pts.append(pts[-1] + steps[k])
+        last = k
     return np.array(pts)

@@ -9,9 +9,24 @@ polystyrene; they are the melt of Chapters 13 to 15.  NumPy only.
 """
 import numpy as np
 
-from .reptation import fluctuation_factor
 from .blends import double_reptation_spectrum
-from .temperature import wlf_shift, vertical_shift
+from .reptation import fluctuation_factor
+from .temperature import vertical_shift, wlf_shift
+
+__all__ = [
+    "MELT",
+    "capillary_flow_rate",
+    "capillary_pressure_drop",
+    "chain_time",
+    "crossover",
+    "flow_curve",
+    "melt_spectrum",
+    "moduli",
+    "shift_spectrum",
+    "steady_compliance",
+    "viscosity_average",
+    "zero_shear_viscosity",
+]
 
 #: assumed melt: reference temperature (K), density (kg/m^3), entanglement molar mass (kg/mol), plateau
 #: modulus (Pa), time of an entanglement strand (s), WLF constants at the reference, thermal expansion (1/K)
@@ -68,8 +83,12 @@ def flow_curve(rate, g, t):
     """Shear viscosity at the shear rates given, by the Cox-Merz rule: the magnitude of the complex viscosity
     at the angular frequency equal to the rate."""
     r = np.atleast_1d(np.asarray(rate, float))
-    gp, gpp = moduli(r, g, t)
-    return np.sqrt(gp**2 + gpp**2) / r
+    g_arr = np.asarray(g, float)[None, :]
+    t_arr = np.asarray(t, float)[None, :]
+    x = r[:, None] * t_arr
+    eta_p = (g_arr * t_arr / (1.0 + x**2)).sum(axis=1)
+    eta_pp = (g_arr * t_arr * x / (1.0 + x**2)).sum(axis=1)
+    return np.hypot(eta_p, eta_pp)
 
 
 def crossover(g, t, lo=1e-6, hi=1e6, points=2401):
@@ -91,9 +110,16 @@ def viscosity_average(M, w, a):
     return float((np.sum(w * M**a) / np.sum(w)) ** (1 / a))
 
 
+def _stress_at(rate, viscosity_of_rate):
+    eta = float(np.asarray(viscosity_of_rate(np.array([rate], dtype=float)), dtype=float).ravel()[0])
+    return eta * rate
+
+
 def _capillary_at_wall_rate(rate_w, radius, viscosity_of_rate, points, rate_min):
-    r = np.geomspace(rate_min, rate_w, points)
-    tau = viscosity_of_rate(r) * r
+    r_lo = min(rate_min, rate_w * 1e-6)
+    r = np.geomspace(r_lo, rate_w, points)
+    eta = np.broadcast_to(np.asarray(viscosity_of_rate(r), dtype=float), r.shape)
+    tau = eta * r
     if np.any(np.diff(tau) <= 0):
         raise ValueError("the shear stress does not rise with the shear rate")
     f = tau**2 * r                                   # below the first point the liquid is Newtonian
@@ -105,12 +131,18 @@ def capillary_flow_rate(wall_stress, radius, viscosity_of_rate, points=1000, rat
     """Volume flow rate (m^3/s) in a long capillary of the given radius (m) at the wall shear stress (Pa), for a
     liquid with the viscosity function viscosity_of_rate(rates): Q = (pi R^3/tau_w^3) times the integral of
     tau^2 rate d tau from 0 to tau_w.  The stress must rise with the rate.  Returns (Q, wall shear rate)."""
+    if wall_stress <= 0 or radius <= 0 or rate_min <= 0:
+        raise ValueError("wall_stress, radius and rate_min must be positive")
     lo, hi = rate_min, 1e12
-    if viscosity_of_rate(np.array([hi]))[0] * hi < wall_stress:
+    if _stress_at(hi, viscosity_of_rate) < wall_stress:
         raise ValueError("the wall stress is not reached below a rate of 1e12 1/s")
+    while _stress_at(lo, viscosity_of_rate) > wall_stress and lo > 1e-30:
+        lo *= 1e-3
+    if _stress_at(lo, viscosity_of_rate) > wall_stress:
+        raise ValueError("the wall stress is smaller than the stress at rate 1e-30 1/s")
     for _ in range(100):
         mid = np.sqrt(lo * hi)
-        if viscosity_of_rate(np.array([mid]))[0] * mid < wall_stress:
+        if _stress_at(mid, viscosity_of_rate) < wall_stress:
             lo = mid
         else:
             hi = mid
@@ -122,9 +154,17 @@ def capillary_pressure_drop(Q, radius, length, viscosity_of_rate, points=1000, r
     """Pressure drop (Pa) over a capillary of the given radius and length (m) at the flow rate Q (m^3/s), without
     entrance loss, by bisection on the wall shear rate.  Returns (pressure drop, wall shear rate, apparent
     wall shear rate 4Q/(pi R^3))."""
+    if Q <= 0 or radius <= 0 or length <= 0 or rate_min <= 0:
+        raise ValueError("Q, radius, length and rate_min must be positive")
     apparent = 4 * Q / (np.pi * radius**3)
-    lo, hi = max(apparent / 10, 10 * rate_min), apparent * 1e3
-    for _ in range(45):
+    lo, hi = max(apparent / 10, 1e-30), max(apparent * 1e3, 1e-24)
+    while _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q and lo > 1e-30:
+        lo *= 1e-3
+    while _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q and hi < 1e12:
+        hi = min(hi * 1e3, 1e12)
+    if _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q:
+        raise ValueError("the flow rate Q is not reached below a wall shear rate of 1e12 1/s")
+    for _ in range(60):
         mid = np.sqrt(lo * hi)
         if _capillary_at_wall_rate(mid, radius, viscosity_of_rate, points, rate_min)[0] < Q:
             lo = mid

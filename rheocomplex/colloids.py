@@ -5,7 +5,7 @@ shear thinning, and the high-frequency shear modulus from the pair potential.  N
 
 import numpy as np
 
-from .forces import EPS0, EPS_WATER, KB, T_ROOM
+from .forces import EPS0, EPS_WATER, KB, T_ROOM, _trapezoid
 from .hardspheres import krieger_dougherty
 
 __all__ = ["screened_coulomb", "alpha", "closest_approach", "closest_approach_two_step", "barker_henderson_diameter",
@@ -14,7 +14,7 @@ __all__ = ["screened_coulomb", "alpha", "closest_approach", "closest_approach_tw
 
 
 def screened_coulomb(r, a, psi0, kap, eps_r=EPS_WATER, derivative=0):
-    """Repulsion of two charged spheres with centres r apart, for weakly overlapping double layers:
+    """Linearised screened Coulomb repulsion of two charged spheres with centres r apart:
     V = 4 pi eps a^2 psi0^2 exp(-kappa (r - 2a)) / r.  derivative = 1 or 2 returns dV/dr or d2V/dr2."""
     r = np.asarray(r, float)
     B = 4 * np.pi * eps_r * EPS0 * a**2 * psi0**2 * np.exp(2 * kap * a)
@@ -40,6 +40,10 @@ def _log_alpha(a, psi0, kap, eps_r, T):
 def closest_approach(a, psi0, kap, energy=1.0, eps_r=EPS_WATER, T=T_ROOM):
     """Centre-to-centre distance L at which the repulsion equals energy * k_B T: the root of
     alpha exp(-kappa L)/(kappa L) = energy, by bisection (with ln alpha, to avoid overflow).  Not less than 2a."""
+    if a <= 0 or kap <= 0 or energy <= 0 or T <= 0:
+        raise ValueError("a, kap, energy and T must be positive")
+    if psi0 == 0:
+        return 2.0 * a
     la = _log_alpha(a, psi0, kap, eps_r, T) - np.log(energy)
     f = lambda x: la - x - np.log(x)                    # x = kappa L
     lo, hi = 2 * kap * a, max(la, 2 * kap * a) + 50.0
@@ -57,15 +61,21 @@ def closest_approach(a, psi0, kap, energy=1.0, eps_r=EPS_WATER, T=T_ROOM):
 def closest_approach_two_step(a, psi0, kap, eps_r=EPS_WATER, T=T_ROOM):
     """Two steps of the iteration kappa L = ln(alpha / kappa L) started from ln(alpha):
     L = (1/kappa) ln[alpha / ln(alpha / ln alpha)]."""
+    if a <= 0 or kap <= 0 or T <= 0:
+        raise ValueError("a, kap and T must be positive")
+    if psi0 == 0:
+        return 2.0 * a
     la = _log_alpha(a, psi0, kap, eps_r, T)
-    return (la - np.log(la - np.log(la))) / kap
+    if la <= np.e:
+        return 2.0 * a
+    return max(2.0 * a, float((la - np.log(la - np.log(la))) / kap))
 
 
 def barker_henderson_diameter(V_over_kT, r_min, r_max, n=20000):
     """Effective hard-sphere diameter of a soft repulsion (Barker and Henderson 1967):
     d = r_min + integral from r_min to r_max of [1 - exp(-V/k_B T)] dr, r_min being the hard core (2a)."""
     r = np.linspace(r_min, r_max, n)
-    return r_min + np.trapezoid(1 - np.exp(-V_over_kT(r)), r)
+    return float(r_min + _trapezoid(1 - np.exp(-V_over_kT(r)), r))
 
 
 def effective_volume_fraction(phi, L, a):
@@ -96,11 +106,23 @@ def low_shear_viscosity(phi, L, a, phi_max=0.63):
 def closest_approach_in_shear(a, psi0, kap, eta_s, rate, coefficient=6 * np.pi, eps_r=EPS_WATER):
     """Scaling estimate of the distance to which a shear flow pushes two charged spheres together: the repulsive
     force -dV/dr equals coefficient * eta_s a^2 rate (the coefficient 6 pi is an assumed scale).  Not less than 2a."""
-    F = coefficient * eta_s * a**2 * rate
-    g = lambda r: -screened_coulomb(r, a, psi0, kap, eps_r, derivative=1) - F
-    lo, hi = 2 * a, 2 * a + 200 / kap
+    if a <= 0 or kap <= 0 or eta_s <= 0 or coefficient <= 0 or rate < 0:
+        raise ValueError("a, kap, eta_s and coefficient must be positive and rate non-negative")
+    if psi0 == 0:
+        return 2.0 * a
+    if rate == 0:
+        return np.inf
+    # Solve in log-force space so small shear rates never underflow exp(-kap * r)
+    log_F = np.log(coefficient * eta_s * a**2 * rate)
+    log_B = np.log(4 * np.pi * eps_r * EPS0 * a**2 * psi0**2) + 2 * kap * a
+    g = lambda r: log_B - kap * r + np.log(kap * r + 1.0) - 2.0 * np.log(r) - log_F
+    lo = 2.0 * a
     if g(lo) <= 0:
-        return 2 * a
+        return lo
+    span = 200.0 / kap
+    while g(lo + span) > 0:
+        span *= 2.0
+    hi = lo + span
     for _ in range(200):
         mid = 0.5 * (lo + hi)
         if g(mid) > 0:

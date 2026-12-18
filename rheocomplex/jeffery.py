@@ -45,11 +45,18 @@ def phidot_planar(phi, r, gamma_dot):
     return gamma_dot * (r**2 * np.cos(phi) ** 2 + np.sin(phi) ** 2) / (r**2 + 1)
 
 
+def _lift_psi(phi, r):
+    """Smooth continuous lift of psi = arctan(tan(phi) / r) without branch-cut jumps."""
+    phi = np.asarray(phi, float)
+    return phi + np.arctan2((1.0 - r) * np.sin(phi) * np.cos(phi), r * np.cos(phi) ** 2 + np.sin(phi) ** 2)
+
+
 def phi_planar(t, r, gamma_dot, phi0=0.0):
     """Closed solution tan(phi) = r tan(gamma_dot t / (r + 1/r) + psi0), tan(psi0) = tan(phi0)/r, as a continuous angle."""
     r = _check_r(r)
-    psi = gamma_dot * np.asarray(t, float) / (r + 1 / r) + np.arctan2(np.sin(phi0), r * np.cos(phi0))
-    return np.unwrap(np.arctan2(r * np.sin(psi), np.cos(psi))) if np.ndim(psi) else float(np.arctan2(r * np.sin(psi), np.cos(psi)))
+    psi = gamma_dot * np.asarray(t, float) / (r + 1.0 / r) + _lift_psi(phi0, r)
+    phi = psi + np.arctan2((r - 1.0) * np.sin(psi) * np.cos(psi), np.cos(psi) ** 2 + r * np.sin(psi) ** 2)
+    return phi if np.ndim(psi) else float(phi)
 
 
 def period(r, gamma_dot):
@@ -74,8 +81,8 @@ def time_fraction(r, phi_lo, phi_hi):
     same orientation, the fraction counts the interval and its opposite: it is the fraction of the period in which the
     axis lies in either."""
     r = _check_r(r)
-    psi = lambda p: np.arctan2(np.sin(p), r * np.cos(p))
-    return (psi(phi_hi) - psi(phi_lo)) / np.pi
+    out = (_lift_psi(phi_hi, r) - _lift_psi(phi_lo, r)) / np.pi
+    return float(out) if np.ndim(out) == 0 else out
 
 
 def rotational_friction(a, b, eta=1.0):
@@ -83,10 +90,13 @@ def rotational_friction(a, b, eta=1.0):
     symmetry (Perrin 1934): zeta = 32 pi eta (a^4 - b^4) / (3 [(2a^2 - b^2) S - 2a]), a = semi-axis of symmetry,
     b = equatorial semi-axis, S = 2 ln((a + xi)/b)/xi with xi = sqrt(a^2-b^2) (prolate) or 2 arctan(xi/a)/xi with
     xi = sqrt(b^2-a^2) (oblate)."""
-    if a <= 0 or b <= 0:
-        raise ValueError("semi-axes must be positive")
-    if abs(a / b - 1) < 1e-4:
-        return 8 * np.pi * eta * a * b * (a + b) / 2          # sphere (error of order (a/b-1)^2)
+    if a <= 0 or b <= 0 or eta <= 0:
+        raise ValueError("semi-axes and viscosity must be positive")
+    eps = a / b - 1.0
+    if abs(eps) < 1e-2:
+        return 8 * np.pi * eta * b**3 * (
+            1.0 + 1.2 * eps + (12.0 / 35.0) * eps**2 - (2.0 / 175.0) * eps**3 + (8.0 / 1925.0) * eps**4
+        )
     if a > b:
         xi = np.sqrt(a * a - b * b)
         S = 2 * np.log((a + xi) / b) / xi
@@ -165,14 +175,20 @@ def simulate_orientations(r, Pe, n=20000, dt=2e-3, t_end=3.0, t_avg=1.0, planar=
     (Ito: de = [Jeffery - 2 e] dt + sqrt(2) (I - e e) dW, renormalised) or, for planar=True, d phi = Pe g dt + sqrt(2) dW.
     The axes start isotropic (random in the plane for planar=True).  Returns the averages over the particles and over
     the times t >= t_avg of (e1 e2, e1^2, e2^2, e3^2) as an array of four numbers, and the final axes."""
+    if n < 1 or dt <= 0 or t_avg < 0 or t_end <= t_avg:
+        raise ValueError("need n >= 1, dt > 0, and 0 <= t_avg < t_end")
+    steps = int(round(t_end / dt))
+    start = int(round(t_avg / dt))
+    if steps <= start:
+        raise ValueError("t_end - t_avg must span at least one time step dt")
     rng = np.random.default_rng(seed)
-    L = np.zeros((3, 3)); L[0, 1] = Pe
+    L = np.zeros((3, 3))
+    L[0, 1] = Pe
     if planar:
         phi = rng.uniform(0, np.pi, n)
     else:
-        e = rng.normal(size=(n, 3)); e /= np.linalg.norm(e, axis=1, keepdims=True)
-    steps = int(round(t_end / dt))
-    start = int(round(t_avg / dt))
+        e = rng.normal(size=(n, 3))
+        e /= np.linalg.norm(e, axis=1, keepdims=True)
     acc, count = np.zeros(4), 0
     for k in range(steps):
         if planar:

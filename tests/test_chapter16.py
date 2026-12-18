@@ -1,7 +1,10 @@
 import numpy as np
 import pytest
 
-from rheocomplex import sample as sm, blends as bl, reptation as rp, temperature as tp
+from rheocomplex import blends as bl
+from rheocomplex import reptation as rp
+from rheocomplex import sample as sm
+from rheocomplex import temperature as tp
 
 
 def test_chain_time_reproduces_the_monodisperse_viscosity():

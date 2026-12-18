@@ -3,11 +3,24 @@
 SciPy is used here and nowhere else in the package."""
 
 import numpy as np
-from scipy.integrate import solve_ivp
 
-__all__ = ["sphere_points", "stokeslet", "mfs_sphere", "mfs_velocity", "settling_ode", "spheroid_points",
-           "mfs_spheroid_free", "mfs_spheroid_torque", "mfs_spheroid_stresslet", "mfs_spheroid_rotation_stresslet", "mfs_drop", "pb_plates_fd",
-           "hamaker_spheres_quadrature", "lattice_shear_modulus"]
+__all__ = [
+    "chain_stiffness_numerical",
+    "hamaker_spheres_quadrature",
+    "lattice_shear_modulus",
+    "mfs_drop",
+    "mfs_sphere",
+    "mfs_spheroid_free",
+    "mfs_spheroid_rotation_stresslet",
+    "mfs_spheroid_stresslet",
+    "mfs_spheroid_torque",
+    "mfs_velocity",
+    "pb_plates_fd",
+    "settling_ode",
+    "sphere_points",
+    "spheroid_points",
+    "stokeslet",
+]
 
 
 def sphere_points(n):
@@ -59,6 +72,8 @@ def mfs_velocity(x, F, ys, eta=1.0):
 def settling_ode(a, delta_rho, rho_f, eta, t_end, g=9.81, n=2000):
     """Sphere released from rest in a liquid: m dv/dt = delta_rho V g - 6 pi eta a v - (1/2) rho_f V dv/dt
     (Stokes drag and added mass).  Returns t, v."""
+    from scipy.integrate import solve_ivp
+
     V = 4 / 3 * np.pi * a**3
     rho_p = rho_f + delta_rho
     m_eff = (rho_p + 0.5 * rho_f) * V
@@ -73,7 +88,8 @@ def spheroid_points(a, b, e, n, s_axis=1.0, s_eq=1.0):
     the semi-axes scaled by s_axis and s_eq (a scaled copy lies inside the body and carries the Stokeslets)."""
     z = np.asarray(e, float) / np.linalg.norm(e)
     t = np.array([1.0, 0, 0]) if abs(z[0]) < 0.9 else np.array([0, 1.0, 0])
-    x = np.cross(t, z); x /= np.linalg.norm(x)
+    x = np.cross(t, z)
+    x /= np.linalg.norm(x)
     y = np.cross(z, x)
     p = sphere_points(n)
     return (s_eq * b * np.outer(p[:, 0], x) + s_eq * b * np.outer(p[:, 1], y) + s_axis * a * np.outer(p[:, 2], z))
@@ -162,8 +178,10 @@ def mfs_drop(E, p, jump=None, steady=True, n_src=300, n_bdy=700, rs_in=0.5, rs_o
         raise ValueError("the viscosity ratio must be positive in this solver")
     n = sphere_points(n_bdy)
     yo, yi = rs_in * sphere_points(n_src), rs_out * sphere_points(n_src)
-    Go = stokeslet(n, yo, 1.0); Gi = stokeslet(n, yi, p)
-    To = _stokeslet_traction(n, yo, n); Ti = _stokeslet_traction(n, yi, n)
+    Go = stokeslet(n, yo, 1.0)
+    Gi = stokeslet(n, yi, p)
+    To = _stokeslet_traction(n, yo, n)
+    Ti = _stokeslet_traction(n, yi, n)
     P = np.eye(3)[None] - n[:, :, None] * n[:, None, :]                       # tangential projector
     flat = lambda M: M.transpose(0, 2, 1, 3).reshape(3 * n_bdy, 3 * n_src)
     nrow = lambda M: np.einsum("mi,mnij->mnj", n, M).reshape(n_bdy, 3 * n_src)
@@ -178,7 +196,8 @@ def mfs_drop(E, p, jump=None, steady=True, n_src=300, n_bdy=700, rs_in=0.5, rs_o
         J = np.zeros((3, 3)) if jump is None else np.asarray(jump, float)
         rows.append(np.hstack([nrow(To), -nrow(Ti)]))
         rhs.append(np.einsum("mi,ij,mj->m", n, J, n) - np.einsum("mi,mi->m", n, t_amb))
-    M = np.vstack(rows); b = np.concatenate(rhs)
+    M = np.vstack(rows)
+    b = np.concatenate(rhs)
     sol = np.linalg.lstsq(M, b, rcond=None)[0]
     Fo, Fi = sol[:3 * n_src], sol[3 * n_src:]
     out = {"stresslet": _stresslet(Fo.reshape(n_src, 3), yo), "n": n, "residual": float(np.abs(M @ sol - b).max())}
@@ -238,11 +257,17 @@ def lattice_shear_modulus(V, R, n_orient=400, strain=1e-4, seed=0):
     rng = np.random.default_rng(seed)
     G = []
     for _ in range(n_orient):
-        Q, _ = np.linalg.qr(rng.normal(size=(3, 3)))
+        Q, Rq = np.linalg.qr(rng.normal(size=(3, 3)))
+        diag_sign = np.sign(np.diag(Rq))
+        diag_sign[diag_sign == 0] = 1.0
+        Q *= diag_sign
         v = bonds @ Q.T
-        def energy(g):
-            w = v.copy(); w[:, 0] += g * v[:, 1]
+
+        def energy(g, v_curr=v):
+            w = v_curr.copy()
+            w[:, 0] += g * v_curr[:, 1]
             return 0.5 * n * np.sum(V(np.linalg.norm(w, axis=1)))        # energy per volume (each bond counted twice)
+
         G.append((energy(strain) - 2 * energy(0.0) + energy(-strain)) / strain**2)
     return float(np.mean(G))
 
@@ -255,31 +280,43 @@ def chain_stiffness_numerical(points, direction, kappa=1.0, k_stretch=1e6):
     n = len(p0)
     b0 = np.linalg.norm(np.diff(p0, axis=0), axis=1)
     full = np.vstack([p0[0] - (p0[1] - p0[0]), p0])            # a ghost point fixes the direction of the first bond
+
     def angles(q):
         v = np.diff(q, axis=0)
         return np.arctan2(v[:-1, 0] * v[1:, 1] - v[:-1, 1] * v[1:, 0], np.sum(v[:-1] * v[1:], axis=1))
+
     a0 = angles(full)
+
     def grad(u):
-        q = full.copy(); q[2:] += u.reshape(-1, 2)
+        q = full.copy()
+        q[2:] += u.reshape(-1, 2)
         g = np.zeros_like(q)
-        v = np.diff(q, axis=0); l = np.linalg.norm(v, axis=1)
+        v = np.diff(q, axis=0)
+        l = np.linalg.norm(v, axis=1)
         f = k_stretch * (l[1:] - b0)[:, None] * v[1:] / l[1:, None]
-        g[2:] += f; g[1:-1] -= f
-        da = angles(q) - a0
+        g[2:] += f
+        g[1:-1] -= f
+        da = (angles(q) - a0 + np.pi) % (2 * np.pi) - np.pi
         for j in range(len(da)):                               # joint j sits at point j+1
             v1, v2 = v[j], v[j + 1]
-            t1 = np.array([v1[1], -v1[0]]) / (v1 @ v1); t2 = np.array([v2[1], -v2[0]]) / (v2 @ v2)
+            t1 = np.array([v1[1], -v1[0]]) / (v1 @ v1)
+            t2 = np.array([v2[1], -v2[0]]) / (v2 @ v2)
             g[j] += kappa * da[j] * (-t1)
             g[j + 1] += kappa * da[j] * (t1 + t2)
             g[j + 2] += kappa * da[j] * (-t2)
         return g[2:].ravel()
+
     m = 2 * (n - 1)
-    H = np.zeros((m, m)); h = 1e-8
+    H = np.zeros((m, m))
+    h = 1e-8
     for i in range(m):
-        e = np.zeros(m); e[i] = h
+        e = np.zeros(m)
+        e[i] = h
         H[:, i] = (grad(e) - grad(-e)) / (2 * h)
     H = 0.5 * (H + H.T)
-    d = np.asarray(direction, float); d = d / np.linalg.norm(d)
-    F = np.zeros(m); F[-2:] = d
+    d = np.asarray(direction, float)
+    d = d / np.linalg.norm(d)
+    F = np.zeros(m)
+    F[-2:] = d
     u = np.linalg.solve(H, F)
     return 1.0 / float(u[-2:] @ d)

@@ -78,7 +78,8 @@ def test_fit_wlf_exact_data():
 def test_master_curve_on_synthetic_isotherms():
     rng = np.random.default_rng(0)
     Tr, C1, C2 = 453.15, 5.263, 130.15
-    lam = np.geomspace(1e-4, 1.0, 30); g = lam**-0.3
+    lam = np.geomspace(1e-4, 1.0, 30)
+    g = lam**-0.3
     def moduli(w, T):
         a, b = 10 ** tp.wlf_shift(T, Tr, C1, C2), tp.vertical_shift(T, Tr, 6e-4)
         xx = np.outer(w * a, lam)

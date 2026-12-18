@@ -28,6 +28,8 @@ def _check_traceless_symmetric(E):
 def total_velocity(x, E, a=1.0):
     """Velocity of the fluid at the points x (n, 3) about a fixed rigid sphere of radius a
     in the ambient linear flow u = E.x (E symmetric, traceless).  Zero on |x| = a."""
+    if a <= 0:
+        raise ValueError("a must be positive")
     E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, dtype=float))
     r = np.linalg.norm(x, axis=1)[:, None]
@@ -46,21 +48,32 @@ def disturbance_velocity(x, E, a=1.0):
 
 def disturbance_pressure(x, E, eta=1.0, a=1.0):
     """Pressure disturbance of the sphere in the linear strain flow."""
+    if a <= 0 or eta <= 0:
+        raise ValueError("a and eta must be positive")
     E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, dtype=float))
     r = np.linalg.norm(x, axis=1)
+    if np.any(r < a * (1 - 1e-12)):
+        raise ValueError("points must lie outside the sphere")
     return -5.0 * eta * a**3 * np.einsum("ni,ij,nj->n", x, E, x) / r**5
 
 
 def surface_traction(n, E, eta=1.0):
     """Force per area that the fluid exerts on the sphere surface with outward unit normal n,
     apart from the isotropic pressure: f = 5 eta E.n (see Section 1.2)."""
+    if eta <= 0:
+        raise ValueError("eta must be positive")
     E = _check_traceless_symmetric(E)
-    return 5.0 * eta * np.atleast_2d(n) @ E.T
+    n_arr = np.atleast_2d(np.asarray(n, dtype=float))
+    if not np.allclose(np.linalg.norm(n_arr, axis=1), 1.0, atol=1e-6):
+        raise ValueError("n must consist of unit normal vectors")
+    return 5.0 * eta * n_arr @ E.T
 
 
 def stresslet(E, eta=1.0, a=1.0):
     """Symmetric stresslet S = (20 pi / 3) eta a^3 E of one rigid sphere in the strain E."""
+    if a <= 0 or eta <= 0:
+        raise ValueError("a and eta must be positive")
     return 20.0 * np.pi / 3.0 * eta * a**3 * _check_traceless_symmetric(E)
 
 
@@ -101,6 +114,8 @@ def stokes_velocity(a, delta_rho, eta, g=G):
 
 def settling_time(h, a, delta_rho, eta, fraction=0.1, g=G):
     """Time for a sphere to settle through the fraction `fraction` of the height h at the Stokes speed."""
+    if h <= 0 or fraction < 0:
+        raise ValueError("h must be positive and fraction non-negative")
     v = abs(stokes_velocity(a, delta_rho, eta, g))
     if v == 0:
         return np.inf
@@ -108,8 +123,10 @@ def settling_time(h, a, delta_rho, eta, fraction=0.1, g=G):
 
 
 def particle_reynolds(rho, shear_rate, a, eta):
-    """Particle Reynolds number rho gamma_dot a^2 / eta."""
-    return rho * shear_rate * a**2 / eta
+    """Particle Reynolds number rho |gamma_dot| a^2 / eta."""
+    if rho <= 0 or a <= 0 or eta <= 0:
+        raise ValueError("rho, a and eta must be positive")
+    return rho * np.abs(shear_rate) * a**2 / eta
 
 
 def dilute_window(a, gap, height, rho_s, rho_p, eta, shear_rate, test_time, g=G):
@@ -118,9 +135,11 @@ def dilute_window(a, gap, height, rho_s, rho_p, eta, shear_rate, test_time, g=G)
     Returns a dict with the fraction of the sample height that a sphere settles during the test, the particle
     Reynolds number and the ratio a / gap, each with a Boolean flag (settled fraction < 0.1, Re_p < 0.1,
     a / gap < 0.01), and `ok` for all three together."""
+    if gap <= 0 or height <= 0 or rho_s <= 0 or rho_p <= 0 or test_time < 0:
+        raise ValueError("gap, height, rho_s and rho_p must be positive and test_time non-negative")
     v = abs(stokes_velocity(a, rho_p - rho_s, eta, g))
     settled = v * test_time / height
-    re = particle_reynolds(rho_s, shear_rate, a, eta)
+    re = float(particle_reynolds(rho_s, shear_rate, a, eta))
     ratio = a / gap
     return {
         "settled": settled, "settled_ok": bool(settled < 0.1),

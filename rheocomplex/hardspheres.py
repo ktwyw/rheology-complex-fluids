@@ -54,21 +54,32 @@ def viscosity_at_stress(sigma_r, eta0, eta_inf, sigma_c):
 def viscosity_at_rate(pe, eta0, eta_inf, sigma_c):
     """The same flow curve at a given Peclet number pe = eta_s gamma_dot a^3 / k_B T, for which
     sigma_r = eta_r pe: the positive root of b eta^2 + (1 - b eta_inf) eta - eta0 = 0 with b = pe / sigma_c."""
-    b = np.asarray(pe, float) / sigma_c
-    with np.errstate(divide="ignore", invalid="ignore"):
-        root = ((b * eta_inf - 1) + np.sqrt((1 - b * eta_inf) ** 2 + 4 * b * eta0)) / (2 * b)
-    return np.where(b > 0, root, eta0)
+    if eta0 < eta_inf or sigma_c <= 0:
+        raise ValueError("need eta0 >= eta_inf and sigma_c > 0")
+    pe_arr = np.asarray(pe, float)
+    if np.any(pe_arr < 0):
+        raise ValueError("pe must be non-negative")
+    b = pe_arr / sigma_c
+    c = 1.0 - b * eta_inf
+    disc = np.sqrt(c**2 + 4.0 * b * eta0)
+    b_safe = np.where(c < 0.0, b, 1.0)
+    out = np.where(c >= 0.0, 2.0 * eta0 / (c + disc), (-c + disc) / (2.0 * b_safe))
+    return float(out) if np.ndim(pe) == 0 else out
 
 
 def carnahan_starling(phi):
     """Compressibility factor Pi / (n k_B T) of the hard-sphere fluid (Carnahan and Starling 1969)."""
     phi = np.asarray(phi, float)
+    if np.any(phi < 0) or np.any(phi >= 1):
+        raise ValueError("need 0 <= phi < 1")
     return (1 + phi + phi**2 - phi**3) / (1 - phi) ** 3
 
 
 def contact_value(phi):
     """Pair distribution at contact from the same equation of state, (1 - phi/2) / (1 - phi)^3."""
     phi = np.asarray(phi, float)
+    if np.any(phi < 0) or np.any(phi >= 1):
+        raise ValueError("need 0 <= phi < 1")
     return (1 - phi / 2) / (1 - phi) ** 3
 
 
@@ -108,16 +119,20 @@ def brownian_dynamics(N=108, phi=0.3, pe=0.0, dt=2e-4, steps=4000, equil=1000, s
 
     Returns a dictionary: compressibility factor Z, hard-sphere shear stress sxy in units of n k_B T (per-step
     samples and mean), first normal stress difference n1 (same units), and the number of samples."""
+    if N < 2 or not (0 < phi < 0.74) or dt <= 0 or equil < 0 or steps <= equil:
+        raise ValueError("need N >= 2, 0 < phi < 0.74, dt > 0, and steps > equil >= 0")
     rng = np.random.default_rng(seed)
     L = (N * 4 * np.pi / 3 / phi) ** (1 / 3)
     x = _start(N, L, rng)
     iu = np.triu_indices(N, 1)
     strain = 0.0
-    S = np.zeros((3, 3)); sxy_samples = []; count = 0
+    S = np.zeros((3, 3))
+    sxy_samples = []
+    count = 0
     for step in range(steps):
         x = x + np.sqrt(2 * dt) * rng.normal(size=(N, 3))
         x[:, 0] += pe * x[:, 1] * dt
-        strain += pe * dt
+        strain = (strain + pe * dt) % 1.0
         sweep_S = np.zeros((3, 3))
         for _ in range(12):
             d = x[iu[0]] - x[iu[1]]
@@ -143,7 +158,9 @@ def brownian_dynamics(N=108, phi=0.3, pe=0.0, dt=2e-4, steps=4000, equil=1000, s
         x[:, 2] -= np.floor(x[:, 2] / L) * L
         if step >= equil:
             # stress = n k_B T [ -I - (1 / (2 N dt)) sum over pairs of r (relative displacement) ] with friction 1
-            S += sweep_S; sxy_samples.append(-sweep_S[0, 1] / (2 * N * dt)); count += 1
+            S += sweep_S
+            sxy_samples.append(-sweep_S[0, 1] / (2 * N * dt))
+            count += 1
     S = S / (2 * N * dt * count)                                   # in units of n k_B T, sign: pressure positive
     return {"Z": 1 + np.trace(S) / 3, "sxy": -0.5 * (S[0, 1] + S[1, 0]), "n1": -(S[0, 0] - S[1, 1]),
             "sxy_samples": np.array(sxy_samples), "samples": count, "box": L}

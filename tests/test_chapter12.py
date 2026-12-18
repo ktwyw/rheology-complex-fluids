@@ -25,7 +25,7 @@ def test_startup_solutions():
     assert c[:, 0, 1] == pytest.approx(s12, abs=1e-6)
     assert c[:, 0, 0] - c[:, 1, 1] == pytest.approx(n1, abs=1e-6)
     for wi in (0.3, 0.5, 0.9):
-        ce = ch.evolve_conformation(t, lambda s: ch.extension(wi), 1.0)
+        ce = ch.evolve_conformation(t, lambda s, w=wi: ch.extension(w), 1.0)
         c11, c22 = ch.extension_startup(t, wi)
         assert ce[:, 0, 0] == pytest.approx(c11, rel=1e-7)
         assert ce[:, 1, 1] == pytest.approx(c22, rel=1e-7)

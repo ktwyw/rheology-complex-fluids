@@ -19,7 +19,8 @@ def test_limits_of_the_coefficients():
 
 def test_fields_match_at_the_interface_and_rigid_limit():
     rng = np.random.default_rng(0)
-    n = rng.normal(size=(50, 3)); n /= np.linalg.norm(n, axis=1, keepdims=True)
+    n = rng.normal(size=(50, 3))
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
     for p in (0.0, 0.5, 7.0):
         uo, ui = dr.velocity_outside(n, ESH, p), dr.velocity_inside(n, ESH, p)
         assert np.abs(uo - ui).max() < 1e-13
@@ -51,7 +52,8 @@ def test_steady_shape_and_limits():
 
 def test_time_integration():
     p, lam = 5.0, 1.0
-    L = np.zeros((3, 3)); L[0, 1] = 1.0
+    L = np.zeros((3, 3))
+    L[0, 1] = 1.0
     tau = lam * dr.relaxation_factor(p)
     t = np.linspace(0, 40 * tau, 4001)
     S = dr.evolve_shape(np.zeros((3, 3)), lambda tt: L, p, lam, t)
@@ -69,6 +71,7 @@ def test_psi1_and_dynamic_viscosity():
     assert (s[0, 0] - s[1, 1]) / 1e-6 == pytest.approx(dr.psi1_coefficient(p), rel=1e-4)
     ep, epp = dr.dynamic_viscosity(np.array([0.0, 1e9]), p, 1.0)
     assert ep[0] == pytest.approx(dr.taylor_coefficient(p)) and ep[1] == pytest.approx(dr.high_frequency_coefficient(p), abs=1e-9)
+    assert np.allclose(epp, 0.0, atol=1e-6)
     w = 1 / dr.relaxation_factor(p)
     assert dr.dynamic_viscosity(w, p, 1.0)[1] == pytest.approx(0.5 * (dr.taylor_coefficient(p) - dr.high_frequency_coefficient(p)))
 

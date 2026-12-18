@@ -37,16 +37,21 @@ def freely_jointed_chain(n, samples, rng, bond=1.0, positions=False):
 
 def fixed_angle_chain(n, samples, rng, valence_angle_deg=109.5, bond=1.0, positions=False):
     """Chains of n bonds with a fixed valence angle between successive bonds and free rotation about the bonds."""
+    if n < 0 or samples < 1 or bond <= 0:
+        raise ValueError("need n >= 0, samples >= 1 and bond > 0")
+    x = np.zeros((samples, n + 1, 3))
+    if n == 0:
+        return x if positions else x[:, -1]
     gamma = np.pi - np.radians(valence_angle_deg)          # angle between successive bond vectors
     cg, sg = np.cos(gamma), np.sin(gamma)
     u = _unit_vectors((samples,), rng)
-    x = np.zeros((samples, n + 1, 3))
     x[:, 1] = bond * u
     for i in range(2, n + 1):
         v = _unit_vectors((samples,), rng)
         w = v - np.sum(v * u, axis=1, keepdims=True) * u    # random direction perpendicular to the last bond
         w /= np.linalg.norm(w, axis=1, keepdims=True)
         u = cg * u + sg * w
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
         x[:, i] = x[:, i - 1] + bond * u
     return x if positions else x[:, -1]
 
@@ -54,9 +59,17 @@ def fixed_angle_chain(n, samples, rng, valence_angle_deg=109.5, bond=1.0, positi
 def r2_fixed_angle(n, valence_angle_deg=109.5, bond=1.0):
     """Exact mean-square end-to-end distance of the chain with a fixed valence angle and free rotation:
     n l^2 [(1 + a)/(1 - a) - 2 a (1 - a^n) / (n (1 - a)^2)], a = -cos(valence angle)."""
-    a = -np.cos(np.radians(valence_angle_deg))
+    n_in = n
     n = np.asarray(n, float)
-    return n * bond**2 * ((1 + a) / (1 - a) - 2 * a * (1 - a**n) / (n * (1 - a) ** 2))
+    if np.any(n < 0) or bond <= 0:
+        raise ValueError("need n >= 0 and bond > 0")
+    a = -np.cos(np.radians(valence_angle_deg))
+    if abs(1.0 - a) < 1e-8:
+        eps = 1.0 - a
+        out = bond**2 * (n**2 - eps * n * (n**2 - 1.0) / 3.0)
+    else:
+        out = bond**2 * (n * (1.0 + a) / (1.0 - a) - 2.0 * a * (1.0 - a**n) / (1.0 - a) ** 2)
+    return float(out) if np.ndim(n_in) == 0 else out
 
 
 def rg2_freely_jointed(n, bond=1.0):
@@ -151,7 +164,8 @@ def pivot_saw(N, samples, rng, equilibration=None, stride=None, avoid=True):
     base = 4 * N + 3
     off = 2 * N + 1
     key = lambda p: ((p[:, 0] + off) * base + (p[:, 1] + off)) * base + (p[:, 2] + off)
-    r2 = np.empty(samples); rg2 = np.empty(samples)
+    r2 = np.empty(samples)
+    rg2 = np.empty(samples)
     accepted = 0
     total = equilibration + samples * stride
     pivots = rng.integers(1, N, total)
@@ -182,6 +196,8 @@ def pivot_saw(N, samples, rng, equilibration=None, stride=None, avoid=True):
 def block_error(values, blocks=20):
     """Mean and its standard error from the scatter of the means of 'blocks' consecutive blocks."""
     v = np.asarray(values, float)
+    if blocks < 2 or len(v) < blocks:
+        raise ValueError("need blocks >= 2 and at least one sample per block")
     m = len(v) // blocks
     b = v[:m * blocks].reshape(blocks, m).mean(axis=1)
     return float(v.mean()), float(b.std(ddof=1) / np.sqrt(blocks))
@@ -257,12 +273,22 @@ def blob_exponents(nu=0.6):
 def theta_crossover(c_star, alpha, nu=0.6):
     """Concentration above which the coils have their unperturbed size: c* alpha^(2 (3 nu - 1)/(2 nu - 1))
     (c* alpha^8 for nu = 3/5), with alpha the expansion factor at infinite dilution."""
+    if not 0.5 < nu < 1 or c_star <= 0 or np.any(np.asarray(alpha, float) < 1.0):
+        raise ValueError("need 1/2 < nu < 1, c_star > 0 and alpha >= 1")
     return c_star * alpha ** (2 * (3 * nu - 1) / (2 * nu - 1))
 
 
 def semidilute_size(c, c_star, alpha, nu=0.6):
     """Mean-square end-to-end distance over its unperturbed value at the concentration c: alpha^2 below c*,
     alpha^2 (c/c*)^(-(2 nu - 1)/(3 nu - 1)) between c* and the crossover of `theta_crossover`, one above."""
+    if not 0.5 < nu < 1 or c_star <= 0 or np.any(np.asarray(alpha, float) < 1.0):
+        raise ValueError("need 1/2 < nu < 1, c_star > 0 and alpha >= 1")
+    c_in = c
     c = np.asarray(c, float)
+    if np.any(c < 0):
+        raise ValueError("concentration c must be non-negative")
     e = -(2 * nu - 1) / (3 * nu - 1)
-    return np.clip(alpha**2 * (c / c_star) ** e, 1.0, alpha**2)
+    c_safe = np.where(c > 0, c, c_star)
+    scaled = np.where(c > 0, alpha**2 * (c_safe / c_star) ** e, alpha**2)
+    out = np.clip(scaled, 1.0, alpha**2)
+    return float(out) if np.ndim(c_in) == 0 else out

@@ -26,7 +26,9 @@ def averages(M, w):
 def lognormal_fractions(M_w, dispersity, n=60, width=4.5):
     """Weight fractions of a log-normal distribution with the weight average M_w and M_w/M_n = dispersity, on a
     grid of n molar masses equally spaced in ln M.  For this distribution M_z/M_w = M_w/M_n.  Returns (M, w)."""
-    if dispersity <= 1:
+    if M_w <= 0 or dispersity < 1.0:
+        raise ValueError("need M_w > 0 and dispersity M_w/M_n >= 1")
+    if dispersity == 1.0:
         return np.array([float(M_w)]), np.array([1.0])
     s2 = np.log(dispersity)
     mu = np.log(M_w) - s2 / 2
@@ -59,7 +61,8 @@ def double_reptation_spectrum(w, tau):
     """Relaxation spectrum (weights, times) of double reptation with an exponential kernel:
     G(t)/G_N = [sum of w_i exp(-t/(2 tau_i))]^2 = sum over i, j of w_i w_j exp(-t/tau_ij),
     1/tau_ij = (1/tau_i + 1/tau_j)/2.  A monodisperse sample keeps its time tau."""
-    w = np.asarray(w, float); w = w / w.sum()
+    w = np.asarray(w, float)
+    w = w / w.sum()
     tau = np.asarray(tau, float)
     g = np.outer(w, w).ravel()
     t = (2 / (1 / tau[:, None] + 1 / tau[None, :])).ravel()
@@ -88,14 +91,19 @@ def complex_viscosity(omega, g, t):
     """Magnitude of the complex viscosity over G_N; by the Cox-Merz rule an estimate of the steady shear
     viscosity at the shear rate equal to omega."""
     w = np.atleast_1d(np.asarray(omega, float))
-    gp, gpp = spectrum_moduli(w, g, t)
-    return np.sqrt(gp**2 + gpp**2) / w
+    g_arr = np.asarray(g, float)[None, :]
+    t_arr = np.asarray(t, float)[None, :]
+    x = w[:, None] * t_arr
+    eta_p = (g_arr * t_arr / (1.0 + x**2)).sum(axis=1)
+    eta_pp = (g_arr * t_arr * x / (1.0 + x**2)).sum(axis=1)
+    return np.hypot(eta_p, eta_pp)
 
 
 def relaxation_series_kernel(t, w, tau, rule="double"):
     """G(t)/G_N with the reptation series mu(t/tau_i) of Chapter 13 for each component:
     rule='linear': sum of w_i mu_i; rule='double': (sum of w_i mu_i^(1/2))^2."""
-    w = np.asarray(w, float); w = w / w.sum()
+    w = np.asarray(w, float)
+    w = w / w.sum()
     t = np.atleast_1d(np.asarray(t, float))
     mu = np.array([tube_survival(t, ti, terms=400) for ti in np.asarray(tau, float)])
     if rule == "linear":
@@ -108,6 +116,8 @@ def relaxation_series_kernel(t, w, tau, rule="double"):
 def integrate_relaxation(t, G):
     """(viscosity, compliance) from a relaxation modulus sampled at the times t: the integral of G and the
     integral of t G over the square of the first (trapezoidal rule; the grid must cover the whole decay)."""
+    t = np.asarray(t, float)
+    G = np.asarray(G, float)
     eta = np.sum(0.5 * (G[1:] + G[:-1]) * np.diff(t))
     m1 = np.sum(0.5 * ((t * G)[1:] + (t * G)[:-1]) * np.diff(t))
     return float(eta), float(m1 / eta**2)
@@ -167,7 +177,12 @@ def first_passage_time(s, Z_a, dilution=False, nu=1.875, points=4001):
     and a reflecting wall at s = 0, to reach the depth s for the first time:
     integral from 0 to s of exp(U(y)) [integral from 0 to y of exp(-U(z)) dz] dy.  Returns an array for array s."""
     s = np.atleast_1d(np.asarray(s, float))
-    y = np.linspace(0, float(s.max()), points)
+    if np.any(s < 0):
+        raise ValueError("retraction depth s must be non-negative")
+    s_max = float(s.max())
+    if s_max == 0.0:
+        return np.zeros_like(s)
+    y = np.linspace(0, s_max, points)
     U = arm_potential(y, Z_a, dilution, nu)
     inner = np.concatenate([[0.0], np.cumsum(0.5 * (np.exp(-U)[1:] + np.exp(-U)[:-1]) * np.diff(y))])
     f = np.exp(U) * inner
@@ -187,7 +202,8 @@ def first_passage_simulation(s_target, Z_a, walkers, dt, rng, dilution=False, nu
         force = -(2 * nu * Z_a * (sa - sa**2) if dilution else 2 * nu * Z_a * sa)
         sa = np.abs(sa + force * dt + amp * rng.normal(size=sa.size))
         s[alive] = sa
-        hit = alive.copy(); hit[alive] = sa >= s_target
+        hit = alive.copy()
+        hit[alive] = sa >= s_target
         t_hit[hit] = k * dt
         alive &= ~hit
         if not alive.any():
@@ -197,22 +213,22 @@ def first_passage_simulation(s_target, Z_a, walkers, dt, rng, dilution=False, nu
     return float(t_hit.mean()), float(t_hit.std(ddof=1) / np.sqrt(walkers))
 
 
-def star_relaxation(t, Z_a, dilution=False, points=400):
+def star_relaxation(t, Z_a, dilution=False, points=400, nu=1.875):
     """G(t)/G_N of a melt of stars whose arms relax by retraction: the integral over s of the weight
     `arm_weight` times exp(-t/tau(s)), with tau(s) the first-passage time (in units in which the diffusion
     coefficient of the arm end in s is one)."""
     s = (np.arange(points) + 0.5) / points
-    tau = first_passage_time(s, Z_a, dilution)
+    tau = first_passage_time(s, Z_a, dilution, nu=nu)
     wgt = arm_weight(s, dilution) / points
     t = np.atleast_1d(np.asarray(t, float))
     return (wgt[None, :] * np.exp(-t[:, None] / tau[None, :])).sum(axis=1)
 
 
-def star_viscosity(Z_a, dilution=False, points=400):
+def star_viscosity(Z_a, dilution=False, points=400, nu=1.875):
     """(viscosity over G_N, compliance times G_N, longest time) of the star melt, in the units of
     `star_relaxation`: the integrals of the spectrum of retraction times."""
     s = (np.arange(points) + 0.5) / points
-    tau = first_passage_time(s, Z_a, dilution)
+    tau = first_passage_time(s, Z_a, dilution, nu=nu)
     wgt = arm_weight(s, dilution) / points
     eta = np.sum(wgt * tau)
-    return float(eta), float(np.sum(wgt * tau**2) / eta**2), float(first_passage_time(1.0, Z_a, dilution)[0])
+    return float(eta), float(np.sum(wgt * tau**2) / eta**2), float(first_passage_time(1.0, Z_a, dilution, nu=nu)[0])

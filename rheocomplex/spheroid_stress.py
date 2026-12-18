@@ -7,12 +7,25 @@ The symmetry semi-axis is a, the equatorial semi-axis b, the axis ratio r = a/b;
 
 import numpy as np
 
+from .einstein import _check_traceless_symmetric
 from .jeffery import shape_factor
 
-__all__ = ["resistance_functions", "stress_coefficients", "stresslet_free", "OrientationSolver", "moments",
-           "particle_stress", "shear_functions", "extension_distribution_moments", "extension_viscosity",
-           "low_pe_viscosity", "dynamic_viscosity", "aligned_limits_extension", "rod_viscosity_low_pe",
-           "rod_extension_limits"]
+__all__ = [
+    "OrientationSolver",
+    "aligned_limits_extension",
+    "dynamic_viscosity",
+    "extension_distribution_moments",
+    "extension_viscosity",
+    "low_pe_viscosity",
+    "moments",
+    "particle_stress",
+    "resistance_functions",
+    "rod_extension_limits",
+    "rod_viscosity_low_pe",
+    "shear_functions",
+    "stress_coefficients",
+    "stresslet_free",
+]
 
 
 def resistance_functions(r):
@@ -22,22 +35,38 @@ def resistance_functions(r):
     r = float(r)
     if r <= 0:
         raise ValueError("the axis ratio must be positive")
-    if abs(r - 1) < 4.999e-3:
-        # the closed forms lose accuracy near the sphere: quadratic interpolation through the sphere (all 1, Y^H = 0)
-        h = 5e-3
-        lo, hi = resistance_functions(1 - h), resistance_functions(1 + h)
-        x = (r - 1) / h
-        mid = {"YC": 1.0, "YH": 0.0, "XM": 1.0, "YM": 1.0, "ZM": 1.0}
-        return {k: 0.5 * x * (x - 1) * lo[k] + (1 - x * x) * mid[k] + 0.5 * x * (x + 1) * hi[k] for k in lo}
-    e = np.sqrt(complex(1 - 1 / r**2))
-    L = np.log((1 + e) / (1 - e))
+    if abs(r - 1.0) < 0.05:
+        s = (r - 1.0) * (r + 1.0) / (r * r)
+        m = np.arange(18, dtype=float)
+        sm = s**m
+        d1 = float(np.sum(8.0 * (m + 1.0) / ((2.0 * m + 1.0) * (2.0 * m + 3.0)) * sm))
+        dx = float(np.sum(8.0 * (m + 1.0) / ((2.0 * m + 3.0) * (2.0 * m + 5.0)) * sm))
+        ny = -8.0 / 3.0 + float(np.sum(4.0 / ((2.0 * m + 3.0) * (2.0 * m + 5.0)) * (s * sm)))
+        dy = float(np.sum(-12.0 / ((2.0 * m + 3.0) * (2.0 * m + 5.0)) * sm))
+        dz = float(np.sum(48.0 / ((2.0 * m + 1.0) * (2.0 * m + 3.0) * (2.0 * m + 5.0)) * sm))
+        return {
+            "YC": 4.0 * (2.0 - s) / (3.0 * d1),
+            "YH": 4.0 * s / (3.0 * d1),
+            "XM": 8.0 / (15.0 * dx),
+            "YM": 4.0 * ny / (5.0 * dy * d1),
+            "ZM": 16.0 * (1.0 - s) / (5.0 * dz),
+        }
+    inv_r2 = 1.0 / (r * r)
+    if r > 1.0:
+        e = np.sqrt(1.0 - inv_r2)
+        L = 2.0 * np.log(r * (1.0 + e))
+    else:
+        xi = np.sqrt(inv_r2 - 1.0)
+        e = 1j * xi
+        L = 2.0j * np.arctan(xi)
+    d1 = -2.0 * e + (2.0 - inv_r2) * L
     out = {
-        "YC": 4 / 3 * e**3 * (2 - e**2) / (-2 * e + (1 + e**2) * L),
-        "YH": 4 / 3 * e**5 / (-2 * e + (1 + e**2) * L),
-        "XM": 8 / 15 * e**5 / ((3 - e**2) * L - 6 * e),
-        "YM": 4 / 5 * e**5 * (2 * e * (1 - 2 * e**2) - (1 - e**2) * L)
-              / ((2 * e * (2 * e**2 - 3) + 3 * (1 - e**2) * L) * (-2 * e + (1 + e**2) * L)),
-        "ZM": 16 / 5 * e**5 * (1 - e**2) / (3 * (1 - e**2) ** 2 * L - 2 * e * (3 - 5 * e**2)),
+        "YC": (4.0 / 3.0) * e**3 * (1.0 + inv_r2) / d1,
+        "YH": (4.0 / 3.0) * e**5 / d1,
+        "XM": (8.0 / 15.0) * e**5 / ((2.0 + inv_r2) * L - 6.0 * e),
+        "YM": (4.0 / 5.0) * e**5 * (2.0 * e * (2.0 * inv_r2 - 1.0) - inv_r2 * L)
+              / ((2.0 * e * (-1.0 - 2.0 * inv_r2) + 3.0 * inv_r2 * L) * d1),
+        "ZM": (16.0 / 5.0) * e**5 * inv_r2 / (3.0 * inv_r2**2 * L - 2.0 * e * (5.0 * inv_r2 - 2.0)),
     }
     return {k: float(np.real(v)) for k, v in out.items()}
 
@@ -46,11 +75,25 @@ def stress_coefficients(r):
     """Coefficients (A, B, C, F) of the particle stress of a dilute suspension of torque-free spheroids,
     sigma_p = 2 eta_s phi [2 A <eeee>:E + 2 B (<ee>.E + E.<ee>) + C E + F D_r <ee>] + isotropic part.
     For a sphere (0, 0, 5/2, 0)."""
+    r = float(r)
     f = resistance_functions(r)
-    yf = f["YM"] - 0.6 * f["YH"] ** 2 / f["YC"]          # torque-free particle
     k = 2.5 * r**2                                       # (20/3) pi a^3 / (2 V), V = 4 pi a b^2 / 3
-    A = 0.5 * k * (1.5 * (f["XM"] - f["ZM"]) - 2 * (yf - f["ZM"]))
-    B = 0.5 * k * (yf - f["ZM"])
+    if abs(r - 1.0) < 0.05:
+        yf = f["YM"] - 0.6 * f["YH"] ** 2 / f["YC"]
+        B = 0.5 * k * (yf - f["ZM"])
+    else:
+        eps = 1.0 / (r * r)
+        if r > 1.0:
+            e = np.sqrt(1.0 - eps)
+            L = 2.0 * np.log(r * (1.0 + e))
+        else:
+            xi = np.sqrt(eps - 1.0)
+            e = 1j * xi
+            L = 2.0j * np.arctan(xi)
+        num_b = 2.0 * e**5 * eps * (6.0 * L + 9.0 * eps * L - 22.0 * e - 8.0 * e * eps)
+        den_b = (1.0 + eps) * (2.0 * e * (1.0 + 2.0 * eps) - 3.0 * eps * L) * (2.0 * e * (2.0 - 5.0 * eps) + 3.0 * eps**2 * L)
+        B = float(np.real(num_b / den_b))
+    A = 0.75 * k * (f["XM"] - f["ZM"]) - 2.0 * B
     C = k * f["ZM"]
     F = 9 * r**2 * f["YH"]                               # 3 beta zeta / (2 eta V) with zeta = 8 pi eta a^3 Y^C
     return A, B, C, F
@@ -58,10 +101,16 @@ def stress_coefficients(r):
 
 def stresslet_free(e, E, r, a=1.0, eta=1.0):
     """Stresslet of one torque-free spheroid with its axis along e in a flow with rate of strain E."""
+    if a <= 0 or eta <= 0:
+        raise ValueError("a and eta must be positive")
     f = resistance_functions(r)
     yf = f["YM"] - 0.6 * f["YH"] ** 2 / f["YC"]
-    e = np.asarray(e, float) / np.linalg.norm(e)
-    E = np.asarray(E, float)
+    e = np.asarray(e, float)
+    norm_e = np.linalg.norm(e)
+    if norm_e == 0:
+        raise ValueError("axis vector e must be non-zero")
+    e = e / norm_e
+    E = _check_traceless_symmetric(E)
     ee = np.outer(e, e)
     s = e @ E @ e
     E0 = 1.5 * s * (ee - np.eye(3) / 3)
@@ -166,7 +215,8 @@ def shear_functions(Pe, r, solver=None):
     [eta] = (eta - eta_s) / (eta_s phi), the intrinsic normal stress differences N1 / (eta_s phi D_r) and
     N2 / (eta_s phi D_r), and the Brownian part of the intrinsic viscosity."""
     solver = solver or OrientationSolver(24)
-    L = np.zeros((3, 3)); L[0, 1] = Pe
+    L = np.zeros((3, 3))
+    L[0, 1] = Pe
     if Pe == 0:
         return low_pe_viscosity(r), 0.0, 0.0, stress_coefficients(r)[3] * shape_factor(r) / 15
     f = solver.steady(L, r)
@@ -225,7 +275,7 @@ def aligned_limits_extension(r):
     """Limits of the intrinsic viscosity in uniaxial extension for |Pe| -> infinity when beta > 0 (prolate): axis along
     the stretching direction (Pe -> +infinity), and axes spread evenly in the plane normal to the compression
     direction (Pe -> -infinity).  For beta < 0 the two limits are exchanged."""
-    A, B, C, F = stress_coefficients(r)
+    A, B, C, _ = stress_coefficients(r)
     along = (2 * (2 * A * 1.0 + 2 * B * 2.0 + 1.5 * C)) / 3        # m2 = m4 = 1
     # m2 = m4 = 0: <e2^4> = 3/8, <e2^2 e3^2> = 1/8
     q22 = -0.5 * (3 / 8 + 1 / 8)
@@ -236,12 +286,18 @@ def aligned_limits_extension(r):
 def rod_viscosity_low_pe(r):
     """Literature formula for long prolate spheroids at Pe -> 0:
     r^2/15 [3/(ln 2r - 1/2) + 1/(ln 2r - 3/2)] + 8/5."""
-    return r**2 / 15 * (3 / (np.log(2 * r) - 0.5) + 1 / (np.log(2 * r) - 1.5)) + 1.6
+    r_arr = np.asarray(r, float)
+    if np.any(r_arr <= 0.5 * np.exp(1.5)):
+        raise ValueError("slender-rod formula requires ln(2r) > 3/2 (r > 2.241)")
+    return r_arr**2 / 15 * (3 / (np.log(2 * r_arr) - 0.5) + 1 / (np.log(2 * r_arr) - 1.5)) + 1.6
 
 
 def rod_extension_limits(r):
     """Literature formulas for long prolate spheroids in uniaxial extension at Pe -> +infinity and -infinity,
     r^2 / (3 (ln 2r - 3/2)) - 6 ln(2r) / r^2 and r^2 / (12 (ln 2r - 3/2)) + 5/2 - 6 ln(2r) / r^2."""
-    lead = r**2 / (np.log(2 * r) - 1.5)
-    tail = 6 * np.log(2 * r) / r**2
+    r_arr = np.asarray(r, float)
+    if np.any(r_arr <= 0.5 * np.exp(1.5)):
+        raise ValueError("slender-rod formula requires ln(2r) > 3/2 (r > 2.241)")
+    lead = r_arr**2 / (np.log(2 * r_arr) - 1.5)
+    tail = 6 * np.log(2 * r_arr) / r_arr**2
     return lead / 3 - tail, lead / 12 + 2.5 - tail

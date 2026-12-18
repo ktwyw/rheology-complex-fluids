@@ -33,7 +33,8 @@ def dumbbell_time(zeta, H):
 
 def shear(rate):
     """Velocity gradient of simple shear, v_1 = rate x_2 (kappa_12 = rate)."""
-    k = np.zeros((3, 3)); k[0, 1] = rate
+    k = np.zeros((3, 3))
+    k[0, 1] = rate
     return k
 
 
@@ -89,24 +90,37 @@ def shear_startup(t, wi, lam=1.0):
     return wi * (1 - np.exp(-s)), 2 * wi**2 * (1 - np.exp(-s) * (1 + s))
 
 
+def _phi1(z):
+    """Cancellation-free evaluation of (1 - exp(-z)) / z."""
+    z = np.asarray(z, float)
+    small = np.abs(z) < 1e-6
+    z_safe = np.where(small, 1.0, z)
+    series = 1.0 - 0.5 * z + z**2 / 6.0 - z**3 / 24.0
+    return np.where(small, series, -np.expm1(-z_safe) / z_safe)
+
+
 def extension_startup(t, wi, lam=1.0):
     """Start-up of uniaxial extension from rest: (c11, c22) at the time t; valid for any wi (c11 grows without
-    bound for wi >= 1/2)."""
-    s = np.asarray(t, float) / lam
-    if abs(1 - 2 * wi) < 1e-12:
-        c11 = 1 + s
-    else:
-        c11 = (1 - 2 * wi * np.exp(-(1 - 2 * wi) * s)) / (1 - 2 * wi)
-    c22 = (1 + wi * np.exp(-(1 + wi) * s)) / (1 + wi)
+    bound for wi >= 1/2 and c22 for wi <= -1)."""
+    if lam <= 0:
+        raise ValueError("lam must be positive")
+    scalar = np.ndim(t) == 0 and np.ndim(wi) == 0
+    s, wi_arr = np.broadcast_arrays(np.asarray(t, float) / lam, np.asarray(wi, float))
+    c11 = 1.0 + 2.0 * wi_arr * s * _phi1((1.0 - 2.0 * wi_arr) * s)
+    c22 = 1.0 - wi_arr * s * _phi1((1.0 + wi_arr) * s)
+    if scalar:
+        return float(c11), float(c22)
     return c11, c22
 
 
 def extension_viscosity(wi):
     """Polymer part of the steady uniaxial extensional viscosity over n k T lam: 3 / ((1 + wi)(1 - 2 wi))."""
+    wi_in = wi
     wi = np.asarray(wi, float)
-    if np.any(wi >= 0.5):
-        raise ValueError("no steady state for wi >= 1/2")
-    return 3 / ((1 + wi) * (1 - 2 * wi))
+    if np.any((wi >= 0.5) | (wi <= -1.0)):
+        raise ValueError("no steady state for wi >= 1/2 or wi <= -1")
+    out = 3 / ((1 + wi) * (1 - 2 * wi))
+    return float(out) if np.ndim(wi_in) == 0 else out
 
 
 def brownian_dumbbells(samples, kappa, lam, dt, steps, rng, q0=None, record=1):
@@ -121,7 +135,8 @@ def brownian_dumbbells(samples, kappa, lam, dt, steps, rng, q0=None, record=1):
     for i in range(1, steps + 1):
         q = q + (q @ kT - q / (2 * lam)) * dt + amp * rng.normal(size=q.shape)
         if i % record == 0:
-            t.append(i * dt); c.append(q.T @ q / samples)
+            t.append(i * dt)
+            c.append(q.T @ q / samples)
     return np.array(t), np.array(c), q
 
 
@@ -213,7 +228,8 @@ def brownian_chain(N, samples, lam, dt, steps, rng, record=1):
     for i in range(1, steps + 1):
         x = x - np.matmul(A, x) * dt / (4 * lam) + amp * rng.normal(size=x.shape)
         if i % record == 0:
-            t.append(i * dt); ends.append(x[:, -1] - x[:, 0])
+            t.append(i * dt)
+            ends.append(x[:, -1] - x[:, 0])
     return np.array(t), np.array(ends)
 
 

@@ -46,14 +46,28 @@ def effective_hamaker(A_particle, A_medium):
     return (np.sqrt(A_particle) - np.sqrt(A_medium)) ** 2
 
 
+def _trapezoid(y, x):
+    """Trapezoidal integration along the last axis, compatible with NumPy 1.24-2.x."""
+    y = np.asarray(y, float)
+    x = np.asarray(x, float)
+    return np.sum(0.5 * (y[..., 1:] + y[..., :-1]) * np.diff(x), axis=-1)
+
+
 def hamaker_spheres(H, a, A):
     """Dispersion energy of two equal spheres of radius a at the surface separation H (Hamaker 1937), without
     retardation: -(A/6) [2a^2/(R^2 - 4a^2) + 2a^2/R^2 + ln(1 - 4a^2/R^2)], R = 2a + H."""
+    H_in = H
     H = np.asarray(H, float)
-    if np.any(H <= 0):
-        raise ValueError("the separation must be positive")
-    R2 = (2 * a + H) ** 2
-    return -A / 6 * (2 * a**2 / (R2 - 4 * a**2) + 2 * a**2 / R2 + np.log1p(-4 * a**2 / R2))
+    if np.any(H <= 0) or a <= 0:
+        raise ValueError("H and a must be positive")
+    s = 4.0 * a**2 / (2.0 * a + H) ** 2
+    n = np.arange(3, 15, dtype=float)
+    s_small = np.where(s < 1e-2, s, 0.0)
+    series = -(A / 6.0) * s**3 * np.sum(((n - 2.0) / (2.0 * n)) * s_small[..., None] ** (n - 3.0), axis=-1)
+    s_safe = np.where(s < 1e-2, 0.5, s)
+    exact = -(A / 6.0) * (0.5 * s_safe / (1.0 - s_safe) + 0.5 * s_safe + np.log1p(-s_safe))
+    out = np.where(s < 1e-2, series, exact)
+    return float(out) if np.ndim(H_in) == 0 else out
 
 
 def hamaker_near(H, a, A):
@@ -92,8 +106,14 @@ def pb_midplane(y0, kh):
     """Reduced mid-plane potential for plates of reduced potential y0 > 0 at the gap kappa h (bisection)."""
     if y0 <= 0 or kh <= 0:
         raise ValueError("y0 and kh must be positive")
-    lo, hi = np.log(y0) - 40.0, np.log(y0) + np.log1p(-1e-12)
-    for _ in range(60):
+    if kh > 36.0:
+        return float(8.0 * np.tanh(0.25 * y0) * np.exp(-0.5 * kh))
+    dy_asym = 0.125 * kh**2 * np.sinh(y0)
+    if dy_asym <= 1e-12 * y0:
+        return float(y0 - dy_asym)
+    lo = min(np.log(y0) - 30.0, np.log(8.0 * np.tanh(0.25 * y0)) - 0.5 * kh - 2.0)
+    hi = np.log(y0) + np.log1p(-1e-15)
+    for _ in range(80):
         mid = 0.5 * (lo + hi)
         if pb_gap_from_midplane(y0, np.exp(mid)) > kh:
             lo = mid
@@ -112,7 +132,11 @@ def pb_sphere_integral(y0, kH, n=3000):
     for plates at constant reduced potential y0.  The energy of two spheres in the Derjaguin approximation is
     V = (pi/2) eps a (k_B T / z e)^2 I.  Returns I at the values kH (array).  The pressure is tabulated against the
     mid-plane potential, which avoids solving for it at each gap."""
+    if y0 < 0:
+        raise ValueError("y0 must be non-negative")
     kH = np.atleast_1d(np.asarray(kH, float))
+    if y0 == 0:
+        return np.zeros_like(kH)
     g = np.tanh(y0 / 4)
     # mid-plane potentials from just below y0 (small gap) down to very small values (large gap)
     ym = y0 * np.concatenate([1 - np.geomspace(1e-9, 0.5, n // 2), np.geomspace(0.5, 1e-7, n // 2)[1:]])
@@ -169,7 +193,9 @@ def dlvo(H, a, A, psi0, c_molar, z=1, model="weak", eps_r=EPS_WATER, T=T_ROOM):
 def barrier(a, A, psi0, c_molar, z=1, model="weak", H_min=0.2e-9, n=3000, T=T_ROOM, **kw):
     """Height of the energy barrier (largest value of the DLVO energy for H >= H_min) and the separation at which
     it lies.  Returns (V_max, H_max); V_max <= 0 means no barrier."""
-    H = np.geomspace(H_min, 50 * a, n)
+    eps_r = kw.get("eps_r", EPS_WATER)
+    H_hi = max(50.0 * a, 20.0 * float(debye_length(c_molar, z, eps_r, T)))
+    H = np.geomspace(H_min, H_hi, n)
     V = dlvo(H, a, A, psi0, c_molar, z, model, T=T, **kw)
     k = int(np.argmax(V))
     return float(V[k]), float(H[k])
@@ -183,8 +209,14 @@ def stability_ratio(a, A, psi0, c_molar, z=1, model="weak", H_min=0.2e-9, n=6000
     V = dlvo(H, a, A, psi0, c_molar, z, model, T=T, **kw)
     Va = hamaker_spheres(H, a, A)
     w = 1 / (2 * a + H) ** 2
-    num = np.trapezoid(np.exp(V / (KB * T)) * w, H)
-    den = np.trapezoid(np.exp(Va / (KB * T)) * w, H)
+    u = V / (KB * T)
+    u_max = float(np.max(u))
+    den = float(_trapezoid(np.exp(Va / (KB * T)) * w, H))
+    if u_max > 700.0:
+        scaled_num = float(_trapezoid(np.exp(np.maximum(u - u_max, -745.0)) * w, H))
+        log_ratio = u_max + np.log(scaled_num / den)
+        return float(np.exp(log_ratio)) if log_ratio < 709.78 else np.inf
+    num = float(_trapezoid(np.exp(u) * w, H))
     return float(num / den)
 
 

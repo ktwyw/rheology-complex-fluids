@@ -17,7 +17,7 @@
 | $v_S$ | Stokes settling speed (1.9) | m s⁻¹ |
 | $H$ | height of the sample | m |
 | $t_{0.1}$ | time to settle through 10% of the height (1.10) | s |
-| $\mathrm{Re}_p$ | particle Reynolds number $\rho_s\dot\gamma a^2/\eta_s$ (1.11) | – |
+| $\mathrm{Re}_p$ | particle Reynolds number $\rho_s|\dot\gamma| a^2/\eta_s$ (1.11) | – |
 | $\tau$ | relaxation time of the start of settling | s |
 | $c$, $\bar c$ | concentration of particles across a gap, its mean | m⁻³ |
 | $h$ | gap | m |
@@ -72,7 +72,7 @@
 | $\eta_u$ | uniaxial extensional viscosity (8.6) | Pa s |
 | $L$ | centre distance of closest approach, $V(L)=k_BT$ (9.2) | m |
 | $\alpha$ | strength of the screened Coulomb repulsion (9.1) | – |
-| $\phi_{\rm eff}$ | effective volume fraction (9.3) | – |
+| $\phi_{\mathrm{eff}}$ | effective volume fraction (9.3) | – |
 | $d_{BH}$ | Barker–Henderson diameter (9.5) | m |
 | $R$, $z$ | centre distance and number of nearest neighbours (9.7) | m, – |
 | $G$ | high-frequency shear modulus (9.7) | Pa |
@@ -96,7 +96,7 @@
 | $\Phi$ | Flory constant (11.3) | 1/mol |
 | $K$, $a$ | Mark–Houwink constants (11.14) | cm³/g, – |
 | $k'$, $k$ | Huggins and Martin coefficients (11.15) | – |
-| $c^*$, $c^\ddagger$ | overlap concentration; concentration at which coils reach their unperturbed size (11.4, 11.5) | g/cm³ |
+| $c^{\ast}$, $c^\ddagger$ | overlap concentration; concentration at which coils reach their unperturbed size (11.4, 11.5) | g/cm³ |
 | $\xi$ (Part III) | mesh size of a semidilute solution (11.17) | m |
 | $\zeta$ | friction coefficient of a bead (12.1) | N s/m |
 | $H$ | spring constant of the connector, $3kT/\langle r^2\rangle_0$ (12.1) | N/m |
@@ -106,7 +106,7 @@
 | $\boldsymbol\kappa$ | velocity gradient, $\mathbf v=\boldsymbol\kappa\cdot\mathbf r$ (12.6) | 1/s |
 | $Wi$ | Weissenberg number $\lambda\dot\gamma$ or $\lambda\dot\epsilon$ (12.9) | – |
 | $a_i$, $\tilde a_i$ | eigenvalues of the Rouse matrix; with hydrodynamic interaction (12.15, 12.19) | – |
-| $h^*$ | hydrodynamic interaction parameter (12.19) | – |
+| $h^{\ast}$ | hydrodynamic interaction parameter (12.19) | – |
 | $J_e^0$ | steady-state compliance (12.13) | 1/Pa |
 | $G_N^0$ | plateau modulus (13.1) | Pa |
 | $M_e$, $M_c$ | molar mass between entanglements; critical molar mass for the viscosity (13.1) | kg/mol |

@@ -5,11 +5,33 @@ NumPy only.  The shape is r = a (1 + n.S.n) with a symmetric traceless tensor S.
 
 import numpy as np
 
-__all__ = ["taylor_coefficient", "high_frequency_coefficient", "drop_time", "capillary_number", "relaxation_factor",
-           "strain_coupling", "tension_coefficient", "velocity_outside", "velocity_inside", "pressure_outside",
-           "pressure_inside", "normal_stress_jump_coefficient", "taylor_deformation", "limiting_deformation",
-           "steady_shape_shear", "cox_deformation", "shape_rate", "evolve_shape", "deformation_and_angle",
-           "particle_stress", "psi1_coefficient", "dynamic_viscosity", "critical_capillary_taylor"]
+from .einstein import _check_traceless_symmetric
+
+__all__ = [
+    "capillary_number",
+    "cox_deformation",
+    "critical_capillary_taylor",
+    "deformation_and_angle",
+    "drop_time",
+    "dynamic_viscosity",
+    "evolve_shape",
+    "high_frequency_coefficient",
+    "limiting_deformation",
+    "normal_stress_jump_coefficient",
+    "particle_stress",
+    "pressure_inside",
+    "pressure_outside",
+    "psi1_coefficient",
+    "relaxation_factor",
+    "shape_rate",
+    "steady_shape_shear",
+    "strain_coupling",
+    "taylor_coefficient",
+    "taylor_deformation",
+    "tension_coefficient",
+    "velocity_inside",
+    "velocity_outside",
+]
 
 
 def _check_p(p):
@@ -45,7 +67,9 @@ def capillary_number(rate, a, eta_s, Gamma):
 def relaxation_factor(p):
     """Relaxation time of the shape over lambda_d: (2p + 3)(19p + 16) / (40 (p + 1))."""
     _check_p(p)
-    return (2 * p + 3) * (19 * p + 16) / (40 * (p + 1))
+    p = np.asarray(p, float)
+    out = ((2 * p + 3) / (40 * (p + 1))) * (19 * p + 16)
+    return float(out) if out.ndim == 0 else out
 
 
 def strain_coupling(p):
@@ -62,9 +86,15 @@ def tension_coefficient(p):
 
 def velocity_outside(x, E, p, a=1.0):
     """Velocity outside a spherical drop held spherical by its interfacial tension, in the flow u = E.x."""
+    _check_p(p)
+    if a <= 0:
+        raise ValueError("a must be positive")
+    E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, float))
     r = np.linalg.norm(x, axis=1)[:, None]
-    Ex = x @ np.asarray(E, float).T
+    if np.any(r == 0.0):
+        raise ValueError("points must not lie at the origin")
+    Ex = x @ E.T
     q = np.sum(x * Ex, axis=1)[:, None]
     c3, c5 = (5 * p + 2) / (2 * (p + 1)), p / (p + 1)
     return Ex - c3 * a**3 * x * q / r**5 - c5 * a**5 * (Ex / r**5 - 2.5 * x * q / r**7)
@@ -72,25 +102,39 @@ def velocity_outside(x, E, p, a=1.0):
 
 def velocity_inside(x, E, p, a=1.0):
     """Velocity inside the same drop."""
+    _check_p(p)
+    if a <= 0:
+        raise ValueError("a must be positive")
+    E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, float))
     r2 = np.sum(x * x, axis=1)[:, None]
-    Ex = x @ np.asarray(E, float).T
+    Ex = x @ E.T
     q = np.sum(x * Ex, axis=1)[:, None]
     return ((5 * r2 / a**2 - 3) * Ex - 2 * x * q / a**2) / (2 * (p + 1))
 
 
 def pressure_outside(x, E, p, a=1.0, eta_s=1.0):
     """Pressure outside the drop (zero far away)."""
+    _check_p(p)
+    if a <= 0 or eta_s <= 0:
+        raise ValueError("a and eta_s must be positive")
+    E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, float))
     r = np.linalg.norm(x, axis=1)
-    q = np.einsum("ni,ij,nj->n", x, np.asarray(E, float), x)
+    if np.any(r == 0.0):
+        raise ValueError("points must not lie at the origin")
+    q = np.einsum("ni,ij,nj->n", x, E, x)
     return -(5 * p + 2) / (p + 1) * eta_s * a**3 * q / r**5
 
 
 def pressure_inside(x, E, p, a=1.0, eta_s=1.0):
     """Pressure inside the drop, up to the constant 2 Gamma / a."""
+    _check_p(p)
+    if a <= 0 or eta_s <= 0:
+        raise ValueError("a and eta_s must be positive")
+    E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, float))
-    q = np.einsum("ni,ij,nj->n", x, np.asarray(E, float), x)
+    q = np.einsum("ni,ij,nj->n", x, E, x)
     return 21 * p * eta_s * q / (2 * (p + 1) * a**2)
 
 
@@ -102,9 +146,9 @@ def normal_stress_jump_coefficient(p):
 
 
 def taylor_deformation(Ca, p):
-    """D = (L - B)/(L + B) to first order in Ca in simple shear: Ca (19p + 16) / (16p + 16) (Taylor 1934)."""
+    """D = (L - B)/(L + B) to first order in Ca in simple shear: |Ca| (19p + 16) / (16p + 16) (Taylor 1934)."""
     _check_p(p)
-    return np.asarray(Ca, float) * (19 * p + 16) / (16 * p + 16)
+    return np.abs(np.asarray(Ca, float)) * ((19 * p + 16) / (16 * (p + 1)))
 
 
 def limiting_deformation(p):
@@ -133,8 +177,11 @@ def deformation_and_angle(S):
 
 def cox_deformation(Ca, p):
     """Formula of Cox (1969) for small Ca or large p: D = 5 (19p + 16) / (4 (p + 1) sqrt((20/Ca)^2 + (19p)^2))."""
-    Ca = np.asarray(Ca, float)
-    return 5 * (19 * p + 16) / (4 * (p + 1) * np.sqrt((20 / Ca) ** 2 + (19 * p) ** 2))
+    _check_p(p)
+    ca_arr = np.abs(np.asarray(Ca, float))
+    p_arr = np.asarray(p, float)
+    out = 5.0 * ((19.0 * p_arr + 16.0) / (4.0 * (p_arr + 1.0))) * ca_arr / np.hypot(20.0, 19.0 * p_arr * ca_arr)
+    return float(out) if out.ndim == 0 else out
 
 
 def shape_rate(S, L, p, lam_d):
@@ -168,7 +215,9 @@ def particle_stress(E, S, p, eta_s=1.0, Gamma=1.0, a=1.0):
 def psi1_coefficient(p):
     """First normal stress coefficient of a dilute emulsion over eta_s lambda_d phi: (19p + 16)^2 / (40 (p + 1)^2)."""
     _check_p(p)
-    return (19 * p + 16) ** 2 / (40 * (p + 1) ** 2)
+    p_arr = np.asarray(p, float)
+    out = ((19.0 * p_arr + 16.0) / (p_arr + 1.0)) ** 2 / 40.0
+    return float(out) if out.ndim == 0 else out
 
 
 def dynamic_viscosity(omega, p, lam_d):

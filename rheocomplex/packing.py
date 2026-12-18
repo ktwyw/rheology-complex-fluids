@@ -42,6 +42,8 @@ def random_close_packing(N=300, size_ratio=1.0, xi=0.0, rate=2e-3, seed=1, max_i
     one without any overlap; s_out is reduced by the fraction 'rate' of its distance from s_in in every iteration,
     until the two meet.  Returns a dictionary with the volume fraction phi (at the scale s_in), the positions x,
     the radii, the iterations and, if history=True, the two volume fractions against the iteration."""
+    if size_ratio < 1.0:
+        raise ValueError("size_ratio must be >= 1.0 (large radius over small radius)")
     rng = np.random.default_rng(seed)
     if size_ratio == 1.0:
         rho = np.ones(N)
@@ -92,11 +94,13 @@ def coordination(x, radii, tol=0.02):
 def bimodal_viscosity(phi, xi, phi_m=0.63, phi_max_of_xi=None):
     """Relative viscosity of a bimodal suspension from the Krieger-Dougherty relation with the maximum packing of
     the mixture: the ideal one, or the function phi_max_of_xi if given.  nan above the maximum packing."""
-    pm = ideal_binary_packing(xi, phi_m) if phi_max_of_xi is None else np.asarray(phi_max_of_xi(xi), float)
-    phi = np.broadcast_to(np.asarray(phi, float), np.shape(pm)).astype(float)
-    out = np.full(np.shape(pm), np.nan)
-    ok = phi < pm
-    out[ok] = (1 - phi[ok] / pm[ok]) ** (-2.5 * pm[ok])
+    pm_raw = ideal_binary_packing(xi, phi_m) if phi_max_of_xi is None else np.asarray(phi_max_of_xi(xi), float)
+    phi_b, pm = np.broadcast_arrays(np.asarray(phi, float), np.asarray(pm_raw, float))
+    if np.any(phi_b < 0):
+        raise ValueError("phi must be non-negative")
+    out = np.full(phi_b.shape, np.nan)
+    ok = phi_b < pm
+    out[ok] = (1 - phi_b[ok] / pm[ok]) ** (-2.5 * pm[ok])
     return out
 
 
@@ -117,9 +121,15 @@ def fibre_extensional_viscosity(phi, r):
     """Uniaxial extensional viscosity over eta_s of aligned fibres of aspect ratio r whose spacing is between their
     diameter and their length (Batchelor 1971): 3 + 4 phi r^2 / (3 ln(pi / phi))."""
     phi = np.asarray(phi, float)
+    if np.any(phi <= 0) or np.any(phi >= 1) or np.any(np.asarray(r, float) <= 1):
+        raise ValueError("need 0 < phi < 1 and r > 1")
     return 3 + 4 * phi * r**2 / (3 * np.log(np.pi / phi))
 
 
 def fibre_extensional_viscosity_dilute(phi, r):
     """The same for isolated aligned slender fibres (Chapter 4): 3 + 4 phi r^2 / (3 (ln 2r - 3/2))."""
-    return 3 + 4 * np.asarray(phi, float) * r**2 / (3 * (np.log(2 * r) - 1.5))
+    phi = np.asarray(phi, float)
+    r_arr = np.asarray(r, float)
+    if np.any(phi < 0) or np.any(phi >= 1) or np.any(r_arr <= 0.5 * np.exp(1.5)):
+        raise ValueError("need 0 <= phi < 1 and ln(2r) > 3/2")
+    return 3 + 4 * phi * r_arr**2 / (3 * (np.log(2 * r_arr) - 1.5))

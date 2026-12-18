@@ -1,14 +1,16 @@
 cff-version: 1.2.0
-message: "If you use this material, please cite it as below."
+message: "If you use this book or rheocomplex in teaching or research, please cite it as below."
 type: software
-title: "Rheology of Complex Fluids by Computing: executed notebooks on suspensions and polymeric liquids"
-version: 1.0.0
-date-released: 2026-12-18
+title: "Rheology of Complex Fluids by Computing"
+version: "1.1.0"
+date-released: "2026-12-18"
 authors:
   - family-names: Wang
     given-names: Yanwei
+    affiliation: "Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University, Astana, Kazakhstan"
     orcid: "https://orcid.org/0000-0002-8488-9833"
     email: yanwei.wang@nu.edu.kz
+    website: "https://research.nu.edu.kz/en/persons/yanwei-wang/"
 repository-code: "https://github.com/ktwyw/rheology-complex-fluids"
 url: "https://ktwyw.github.io/rheology-complex-fluids/"
 license:
@@ -17,20 +19,26 @@ license:
 keywords:
   - suspension rheology
   - colloids
+  - emulsions
   - polymer rheology
   - Einstein viscosity
+  - Jeffery orbits
+  - DLVO
   - reptation
   - time-temperature superposition
-  - learning by computing
-  - education
+  - computational rheology
 abstract: >-
-  An open book of sixteen executed Jupyter notebooks with worked solutions, and
-  a small Python package, on the rheology of suspensions, emulsions and
-  polymeric liquids: dilute suspensions of spheres and spheroids, drops,
-  colloidal forces, Brownian hard spheres, packing, stable and flocculated
-  colloids, polymer coils, dilute solutions, entangled melts, molecular weight
-  distribution, temperature, and a closing project. Each chapter derives one
-  result, computes it and checks it against an independent solution.
+  An open companion book of 16 executed Jupyter chapter notebooks, 16 executed
+  worked-solution notebooks (64 exercises), and a pure-NumPy core Python package
+  (rheocomplex) on the rheology of suspensions, emulsions, and polymeric liquids:
+  dilute suspensions of spheres and spheroids, deformable drops, colloidal pair
+  forces, Brownian hard spheres, multimodal packing, repulsive colloids, fractal
+  flocs and thixotropic gels, polymer coil statistics, dumbbells and Rouse/Zimm
+  chains, tube reptation, polydispersity and star branching, time-temperature
+  superposition, and an end-to-end molecular-to-die-flow project. Every model is
+  checked independently against analytical solutions, boundary-element Stokes
+  solvers, finite-difference/finite-volume discretizations, or Brownian and Monte
+  Carlo simulations.
 references:
   - type: book
     title: "Rheology: Principles, Measurements, and Applications"
@@ -43,4 +51,4 @@ references:
     year: 1994
     isbn: "978-0-471-18575-8"
     url: "https://macosko.cems.umn.edu/macosko-textbooks"
-    notes: "The textbook on which this project is primarily based."
+    notes: "The classic textbook (Chapters 10 and 11, with contributions by J. Mewis and M. Tirrell) on which this companion project is primarily based."
