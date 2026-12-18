@@ -17,8 +17,8 @@ def screened_coulomb(r, a, psi0, kap, eps_r=EPS_WATER, derivative=0):
     """Linearised screened Coulomb repulsion of two charged spheres with centres r apart:
     V = 4 pi eps a^2 psi0^2 exp(-kappa (r - 2a)) / r.  derivative = 1 or 2 returns dV/dr or d2V/dr2."""
     r = np.asarray(r, float)
-    B = 4 * np.pi * eps_r * EPS0 * a**2 * psi0**2 * np.exp(2 * kap * a)
-    e = np.exp(-kap * r)
+    B = 4 * np.pi * eps_r * EPS0 * a**2 * psi0**2
+    e = np.exp(-kap * (r - 2 * a))
     if derivative == 0:
         return B * e / r
     if derivative == 1:

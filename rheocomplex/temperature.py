@@ -114,12 +114,16 @@ def best_shift(xa, ya_list, xb, yb_list, search=(-4.0, 4.0), step=0.01, min_over
     if not np.isfinite(val).any():
         raise ValueError("the curves never overlap enough")
     i = int(np.nanargmin(np.where(np.isfinite(val), val, np.nan)))
-    s = grid[i]
+    s = float(grid[i])
+    best_m = float(val[i])
     if 0 < i < len(grid) - 1 and np.isfinite(val[i - 1]) and np.isfinite(val[i + 1]):
         den = val[i - 1] - 2 * val[i] + val[i + 1]
         if den > 0:
-            s = grid[i] + 0.5 * step * (val[i - 1] - val[i + 1]) / den
-    return float(s), float(val[i])
+            s_cand = float(grid[i] + 0.5 * step * (val[i - 1] - val[i + 1]) / den)
+            m_cand = _mismatch(xa, ya_list, xb, yb_list, s_cand, min_overlap)
+            if np.isfinite(m_cand) and m_cand <= best_m:
+                s, best_m = s_cand, float(m_cand)
+    return s, best_m
 
 
 def master_curve(log_omega, log_moduli, ref, vertical=None, min_overlap=0.5):

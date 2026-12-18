@@ -30,8 +30,11 @@ def tube_survival(t, tau_d, terms=2000):
     """Fraction of the original tube still occupied at the time t:
     sum over odd p of 8/(p^2 pi^2) exp(-p^2 t / tau_d)."""
     t = np.atleast_1d(np.asarray(t, float))
+    if np.any(t < 0) or tau_d <= 0:
+        raise ValueError("need t >= 0 and tau_d > 0")
     p = np.arange(1, 2 * terms, 2.0)
-    return ((8 / (p**2 * np.pi**2))[None, :] * np.exp(-np.outer(t, p**2) / tau_d)).sum(axis=1)
+    s = ((8 / (p**2 * np.pi**2))[None, :] * np.exp(-np.outer(t, p**2) / tau_d)).sum(axis=1)
+    return np.where(t == 0.0, 1.0, s)
 
 
 def disengagement_time(Z, tau_e=1.0):
@@ -52,11 +55,16 @@ def relaxation_modulus(t, tau_d, G_N=1.0):
 
 def dynamic_moduli(omega, tau_d, G_N=1.0, terms=2000):
     """(G', G'') of pure reptation: sums over odd p with the weights 8/(p^2 pi^2) and the times tau_d/p^2."""
+    if tau_d <= 0:
+        raise ValueError("tau_d must be positive")
+    from .chains import _maxwell_kernels
+
     w = np.atleast_1d(np.asarray(omega, float))
     p = np.arange(1, 2 * terms, 2.0)
     g = 8 / (p**2 * np.pi**2)
     x = np.outer(w, tau_d / p**2)
-    return G_N * (g * x**2 / (1 + x**2)).sum(axis=1), G_N * (g * x / (1 + x**2)).sum(axis=1)
+    ks, kl = _maxwell_kernels(x)
+    return G_N * (g * ks).sum(axis=1), G_N * (g * kl).sum(axis=1)
 
 
 def zero_shear_viscosity(G_N, tau_d):
@@ -254,29 +262,32 @@ def extension_strain_measure(stretch, n=48):
     return out
 
 
-def _memory_times(tau_d, points):
-    # times s with weights for integrals of -d(mu)/ds f(s) ds: equal steps in the survival fraction mu
-    s = np.geomspace(1e-7, 60, 4000) * tau_d
-    mu = tube_survival(s, tau_d)
-    target = (np.arange(points) + 0.5) / points
-    return np.interp(target, mu[::-1], s[::-1])
+def _memory_times_and_weights(tau_d, points):
+    # Quadrature nodes s and weights w (summing to 1) for integrals of -d(mu)/ds f(s) ds = int_0^1 f(s(mu)) dmu.
+    # Mapping mu = 1 - u^2 (dmu = 2 u du) clusters points near mu -> 1 (short times s -> 0+) while resolving s ~ tau_d.
+    s_grid = np.geomspace(1e-13, 60.0, 6000) * tau_d
+    mu_grid = tube_survival(s_grid, tau_d, terms=6000)
+    u = (np.arange(points) + 0.5) / points
+    target = 1.0 - u**2
+    w = 2.0 * u / points
+    return np.interp(target, mu_grid[::-1], s_grid[::-1]), w
 
 
 def steady_shear_stress(rate, tau_d=1.0, points=400, n=32):
     """Steady shear stress and first normal stress difference over G_N at the shear rate 'rate' (array allowed):
     the integral of -d(mu)/ds times the strain measure at the strain rate*s (time-strain separable equation with
     the reptation memory function)."""
-    s = _memory_times(tau_d, points)
+    s, w = _memory_times_and_weights(tau_d, points)
     r = np.atleast_1d(np.asarray(rate, float))
     out = np.empty((len(r), 2))
     for k, rk in enumerate(r):
         q = shear_strain_measure(rk * s, n)
-        out[k] = q[:, 0].mean(), q[:, 1].mean()
+        out[k] = float(np.sum(w * q[:, 0])), float(np.sum(w * q[:, 1]))
     return out
 
 
 def steady_extension_stress(rate, tau_d=1.0, points=400, n=32):
     """Steady tensile stress (sigma_11 - sigma_22) over G_N in uniaxial extension at the rate 'rate'."""
-    s = _memory_times(tau_d, points)
+    s, w = _memory_times_and_weights(tau_d, points)
     r = np.atleast_1d(np.asarray(rate, float))
-    return np.array([extension_strain_measure(np.exp(np.clip(rk * s, -100.0, 100.0)), n).mean() for rk in r])
+    return np.array([float(np.sum(w * extension_strain_measure(np.exp(np.clip(rk * s, -100.0, 100.0)), n))) for rk in r])

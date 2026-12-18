@@ -128,22 +128,31 @@ def rotary_diffusion_rod(a, r, eta, T=T_ROOM):
     return 3 * KB * T * (np.log(2 * r) - 0.5) / (8 * np.pi * eta * a**3)
 
 
-def _G(phi, Pe, r):
+def _G(phi, r):
     # integral of d phi/dt / gamma_dot: G = phi/2 + beta sin(2 phi)/4
     return phi / 2 + shape_factor(r) * np.sin(2 * phi) / 4
 
 
 def planar_distribution(Pe, r, n=720, m=4000):
     """Steady distribution f(phi) of an axis confined to the plane of shear with rotary diffusion (D_r = 1, shear rate Pe),
-    from the closed solution f(phi) ~ int_phi^{phi+pi} exp(Pe [G(phi) - G(s)]) ds (trapezoidal rule with m points),
-    normalised to int_0^pi f d phi = 1.  Returns (phi, f) on n points of [0, pi)."""
+    from the closed solution f(phi) ~ int_phi^{phi+pi} exp(Pe [G(phi) - G(s)]) ds (sinh-clustered midpoint quadrature
+    with m points), normalised to int_0^pi f d phi = 1.  Returns (phi, f) on n points of [0, pi)."""
     if Pe < 0:
         raise ValueError("Pe must be non-negative")
     phi = np.arange(n) * np.pi / n
-    s = (np.arange(m) + 0.5) * np.pi / m
+    u = (np.arange(m) + 0.5) / m
+    if Pe < 1e-2:
+        s = np.pi * u
+        ds = np.full(m, np.pi / m)
+    else:
+        k = float(np.log1p(Pe)) + 1.0
+        sh_k = float(np.sinh(k))
+        s = np.pi * np.sinh(k * u) / sh_k
+        ds = (np.pi * k / (m * sh_k)) * np.cosh(k * u)
+    Gp = _G(phi, r)
     f = np.empty(n)
-    for k, p in enumerate(phi):
-        f[k] = np.sum(np.exp(Pe * (_G(p, Pe, r) - _G(p + s, Pe, r)))) * np.pi / m
+    for idx, (p, gp) in enumerate(zip(phi, Gp)):
+        f[idx] = np.sum(np.exp(np.maximum(Pe * (gp - _G(p + s, r)), -745.0)) * ds)
     f /= np.sum(f) * np.pi / n
     return phi, f
 
@@ -151,6 +160,8 @@ def planar_distribution(Pe, r, n=720, m=4000):
 def planar_distribution_spectral(Pe, r, n=128):
     """The same distribution from the Fourier collocation of f'' - Pe (g f)' = 0 on the circle of period pi
     (null vector of the discrete operator, normalised as above).  Returns (phi, f)."""
+    if Pe < 0:
+        raise ValueError("Pe must be non-negative")
     phi = np.arange(n) * np.pi / n
     k = np.fft.fftfreq(n, d=1.0 / n) * 2          # wave numbers for period pi
     Fm = np.fft.fft(np.eye(n), axis=0)

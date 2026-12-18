@@ -64,12 +64,16 @@ def steady_settling_profile(y, h, pe):
 
 def relaxation_time(h, D, v):
     """Slowest relaxation time of the no-flux problem with constant drift v: 1 / (v^2/(4D) + pi^2 D / h^2)."""
+    if np.any(np.asarray(h, float) <= 0) or np.any(np.asarray(D, float) <= 0):
+        raise ValueError("h and D must be positive")
     return 1.0 / (v**2 / (4 * D) + np.pi**2 * D / h**2)
 
 
 def steady_profile_from_drift(drift, D, h, n=2001):
     """Steady profile c / c_mean for a drift velocity function drift(y), from c ~ exp(integral of drift / D).
     Returns (y, c) on n points (trapezoidal rule)."""
+    if D <= 0 or h <= 0 or n < 2:
+        raise ValueError("D and h must be positive and n >= 2")
     y = np.linspace(0, h, n)
     v = np.asarray(drift(y), dtype=float)
     phi = np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]) * np.diff(y))]) / D
@@ -83,18 +87,36 @@ def gaussian_profile(y, h, lam):
     (drift towards the centre when lam > 0)."""
     if h <= 0:
         raise ValueError("h must be positive")
+    y_in = y
     y = np.asarray(y, dtype=float)
     xi = 2 * y / h - 1
-    xs = np.linspace(-1, 1, 20001)
-    shift = 0.0 if lam >= 0 else -lam
-    fs = np.exp(-lam * xs**2 - shift)
-    mean = np.sum(0.5 * (fs[1:] + fs[:-1]) * np.diff(xs)) / 2
-    return np.exp(-lam * xi**2 - shift) / mean
+    lam = float(lam)
+    shift = 0.0 if lam >= 0.0 else -lam
+    u, wu = np.polynomial.legendre.leggauss(256)
+    u = 0.5 * (u + 1.0)
+    wu = 0.5 * wu
+    if lam > 10.0:
+        k = 0.5 * np.log(lam) + 2.0
+        sh_k = np.sinh(k)
+        xs = np.sinh(k * u) / sh_k
+        ws = wu * k * np.cosh(k * u) / sh_k
+    elif lam < -10.0:
+        k = np.log(-lam) + 2.0
+        sh_k = np.sinh(k)
+        xs = 1.0 - np.sinh(k * u) / sh_k
+        ws = wu * k * np.cosh(k * u) / sh_k
+    else:
+        xs, ws = u, wu
+    mean = float(np.sum(ws * np.exp(np.maximum(-lam * xs**2 - shift, -745.0))))
+    out = np.exp(np.maximum(-lam * xi**2 - shift, -745.0)) / mean
+    return float(out) if np.ndim(y_in) == 0 else out
 
 
 def ho_leal_K(rho_p, u_bar, a, h, T=T_ROOM):
     """Migration number K = rho_p u_bar^2 a^4 / (h k T) of Ho and Leal, with u_bar the mean speed that
     their criterion uses (1/2 of the largest speed in Couette flow, 2/3 in plane Poiseuille flow)."""
+    if np.any(np.asarray(h, float) <= 0) or np.any(np.asarray(T, float) <= 0):
+        raise ValueError("h and T must be positive")
     return rho_p * u_bar**2 * a**4 / (h * KB * T)
 
 
@@ -126,6 +148,8 @@ def solve_transport(c0, D, v, h, t_end, dt, theta=0.5, save_times=()):
         raise ValueError("D, h and dt must be positive and t_end non-negative")
     c = np.array(c0, dtype=float)
     n = len(c)
+    if n < 2:
+        raise ValueError("c0 must have at least 2 cells")
     d = h / n
     yc = (np.arange(n) + 0.5) * d
     yf = np.arange(1, n) * d

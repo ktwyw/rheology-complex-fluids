@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.1 (2026-12-18)
+
+Second-pass physics, asymptotic, and documentation polish release.
+
+- **Physics & asymptotic precision (`rheocomplex`):**
+  - *Dilute aligned fibre extension (`packing.fibre_extensional_viscosity_dilute`):* updated prefactor to Batchelor's (1971) circular-cylinder result $3 + 2\phi r^2 / [3(\ln 2r - 3/2)]$, matching the circular-cylinder geometry of semi-dilute Eq. (8.6) $3 + 4\phi r^2 / [3\ln(\pi/\phi)]$ via $\ln(\pi/\phi) = 2\ln(h/b)$ and crossing smoothly at the physical hydrodynamic screening onset $\phi = \pi e^3 / (4 r^2) \propto r^{-2}$ (noting the $3/2$ cylinder-to-prolate-spheroid volume factor relative to Chapter 4).
+  - *Stiff-chain moments (`coils.r2_fixed_angle`):* switched rod Taylor expansion on the dimensionless contour-to-persistence parameter $n(1 - a) < 10^{-3}$ with cancellation-free $1 - a = 2\cos^2(\theta/2)$ and full broadcasting over array `valence_angle_deg`.
+  - *Large $\kappa a$ & near-contact potentials (`colloids.screened_coulomb`, `forces.hamaker_spheres`, `forces.pb_sphere_integral`, `forces.barrier`, `reference.pb_plates_fd`):* combined $\exp(-\kappa(r - 2a))$ in `screened_coulomb` to eliminate $\exp(2\kappa a)$ overflow, computed $1 - s = H(4a + H)/(2a + H)^2$ directly in `hamaker_spheres`, preserved scalar return type in `dlvo(..., model="pb")`, selected interior DLVO barrier peaks in `barrier`, and made the linear starting profile in `pb_plates_fd` overflow-free for $\kappa h > 1420$.
+  - *High $\mathrm{Pe}$ & boundary-layer quadratures (`jeffery.planar_distribution`, `gap.gaussian_profile`, `einstein.disturbance_velocity`):* added sinh-clustered quadrature near $s = 0$ in `planar_distribution` for $\mathrm{Pe} \ge 10^4$, mapped Gauss–Legendre boundary-layer quadrature in `gaussian_profile` for large $\lvert\lambda\rvert$, and evaluated `disturbance_velocity` directly without far-field ambient-flow cancellation.
+  - *Polymer viscoelasticity & capillary solvers (`chains`, `reptation`, `blends`, `temperature`, `sample`, `flocs`):* added overflow-safe Maxwell kernels across dynamic moduli solvers, $\mu = 1 - u^2$ short-time memory clustering in `reptation.steady_shear_stress`, exact $\mu(0) = 1$ in `tube_survival`, overflow-free step recurrence in `blends.first_passage_time`, refined parabolic mismatch in `temperature.best_shift`, underflow-safe `sample.crossover` and tiny $Q$ bracket validation in `sample.capillary_pressure_drop`, and expanded domain validation.
+- **Documentation, visuals & regression tests:**
+  - Corrected the Josey et al. (*Nature* 636, 635–639, 2024) bibliographic entry in `docs/references.md`, escaped $\lvert\dot\gamma\rvert$ inside the `docs/notation.md` Markdown table, made `docs/*.md` GFM inline-math clean on GitHub, wrapped the remaining 5 wide single-row tensor equations in MyST, cleared obstacle dots from the `tube_reptation_escape.gif` legend box, and expanded `tests/test_regressions.py` and `tests/test_notebooks.py` (including subprocess pure-NumPy core isolation and extreme oblate thin-disk tests).
+
 ## 1.1.0 (2026-12-18)
 
 Flagship upgrade aligning numerical precision, visual design, interactive notebook pedagogy, packaging, and CI verification with the *Rheology & Polymer Fluid Mechanics Series* (`computational-rheology-fundamentals`, `computational-rheology-applied`, `computational-rheology-advanced`, and `rheometry-by-computing`).

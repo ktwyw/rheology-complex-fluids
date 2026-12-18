@@ -234,11 +234,14 @@ def low_pe_viscosity(r):
 def dynamic_viscosity(omega, r, D_r=1.0):
     """Complex intrinsic viscosity [eta*] = [eta'] - i [eta''] in small-amplitude oscillation: one relaxation time
     1 / (6 D_r).  Returns ([eta'], [eta''])."""
+    from .chains import _maxwell_kernels
+
     A, B, C, F = stress_coefficients(r)
     lam = 1 / (6 * D_r)
     x = np.asarray(omega, float) * lam
     g = F * shape_factor(r) / 15
-    return 4 * A / 15 + 4 * B / 3 + C + g / (1 + x**2), g * x / (1 + x**2)
+    ks, kl = _maxwell_kernels(x)
+    return 4 * A / 15 + 4 * B / 3 + C + g * (1.0 - ks), g * kl
 
 
 def extension_distribution_moments(Pe, r, n=400):

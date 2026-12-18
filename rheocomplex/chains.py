@@ -185,10 +185,21 @@ def relaxation_modulus(t, times):
     return np.exp(-t[:, None] / np.asarray(times)[None, :]).sum(axis=1)
 
 
+def _maxwell_kernels(x):
+    """Overflow-safe (x^2 / (1 + x^2), x / (1 + x^2)) for arbitrary float64 x."""
+    big = np.abs(x) > 1.0
+    x_small = np.where(big, 0.0, x)
+    inv = np.where(big, 1.0 / np.where(big, x, 1.0), 0.0)
+    k_storage = np.where(big, 1.0 / (1.0 + inv**2), x_small**2 / (1.0 + x_small**2))
+    k_loss = np.where(big, inv / (1.0 + inv**2), x_small / (1.0 + x_small**2))
+    return k_storage, k_loss
+
+
 def dynamic_moduli(omega, times):
     """(G', G'') over n k T of the polymer for the relaxation times 'times'."""
-    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(times)[None, :]
-    return (x**2 / (1 + x**2)).sum(axis=1), (x / (1 + x**2)).sum(axis=1)
+    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(times, float)[None, :]
+    ks, kl = _maxwell_kernels(x)
+    return ks.sum(axis=1), kl.sum(axis=1)
 
 
 def steady_compliance_factor(times):

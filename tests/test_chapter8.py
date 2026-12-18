@@ -60,10 +60,21 @@ def test_farris_limits_and_optimum():
 
 
 def test_fibres():
+    from rheocomplex import spheroid_stress as ss
+
     assert float(pk.fibre_extensional_viscosity(0.01, 282)) == pytest.approx(187.4, abs=0.2)
     r = 282
-    phi_eq = np.pi * np.exp(1.5) / (2 * r)
-    assert float(pk.fibre_extensional_viscosity(phi_eq, r)) == pytest.approx(float(pk.fibre_extensional_viscosity_dilute(phi_eq, r)), rel=1e-12)
+    phi_eq = np.pi * np.exp(3.0) / (4 * r**2)
+    assert float(pk.fibre_extensional_viscosity(phi_eq, r)) == pytest.approx(
+        float(pk.fibre_extensional_viscosity_dilute(phi_eq, r)), rel=1e-12
+    )
+    # Circular cylinder has 3/2 the volume of an inscribed prolate spheroid of the same semi-axes (a, b),
+    # so at equal volume fraction phi its dilute extensional excess is 2/3 that of Chapter 4's prolate spheroid.
+    r_big = 2000.0
+    phi = 1e-3
+    sph_excess = 3.0 * phi * ss.aligned_limits_extension(r_big)[0]
+    cyl_excess = float(pk.fibre_extensional_viscosity_dilute(phi, r_big)) - 3.0
+    assert cyl_excess / sph_excess == pytest.approx(2.0 / 3.0, rel=5e-4)
 
 
 def test_history_output():

@@ -18,6 +18,8 @@ __all__ = ["averages", "lognormal_fractions", "most_probable_fractions", "binary
 def averages(M, w):
     """Number, weight, z and z+1 averages (M_n, M_w, M_z, M_z+1) for weight fractions w of the molar masses M."""
     M, w = np.asarray(M, float), np.asarray(w, float)
+    if M.size == 0 or M.shape != w.shape or np.any(M <= 0) or np.any(w < 0) or w.sum() <= 0:
+        raise ValueError("need matching non-empty M > 0 and non-negative weights w with positive sum")
     w = w / w.sum()
     m = [np.sum(w * M**k) for k in (-1, 1, 2, 3)]
     return 1 / m[0], m[1], m[2] / m[1], m[3] / m[2]
@@ -62,8 +64,10 @@ def double_reptation_spectrum(w, tau):
     G(t)/G_N = [sum of w_i exp(-t/(2 tau_i))]^2 = sum over i, j of w_i w_j exp(-t/tau_ij),
     1/tau_ij = (1/tau_i + 1/tau_j)/2.  A monodisperse sample keeps its time tau."""
     w = np.asarray(w, float)
-    w = w / w.sum()
     tau = np.asarray(tau, float)
+    if w.size == 0 or w.shape != tau.shape or np.any(w < 0) or w.sum() <= 0 or np.any(tau <= 0):
+        raise ValueError("need matching non-empty tau > 0 and non-negative weights w with positive sum")
+    w = w / w.sum()
     g = np.outer(w, w).ravel()
     t = (2 / (1 / tau[:, None] + 1 / tau[None, :])).ravel()
     return g, t
@@ -82,21 +86,26 @@ def spectrum_compliance(g, t):
 
 def spectrum_moduli(omega, g, t):
     """(G', G'') over G_N for a discrete spectrum."""
-    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(t)[None, :]
-    g = np.asarray(g)[None, :]
-    return (g * x**2 / (1 + x**2)).sum(axis=1), (g * x / (1 + x**2)).sum(axis=1)
+    from .chains import _maxwell_kernels
+
+    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(t, float)[None, :]
+    g = np.asarray(g, float)[None, :]
+    ks, kl = _maxwell_kernels(x)
+    return (g * ks).sum(axis=1), (g * kl).sum(axis=1)
 
 
 def complex_viscosity(omega, g, t):
     """Magnitude of the complex viscosity over G_N; by the Cox-Merz rule an estimate of the steady shear
     viscosity at the shear rate equal to omega."""
     w = np.atleast_1d(np.asarray(omega, float))
-    g_arr = np.asarray(g, float)[None, :]
-    t_arr = np.asarray(t, float)[None, :]
-    x = w[:, None] * t_arr
-    eta_p = (g_arr * t_arr / (1.0 + x**2)).sum(axis=1)
-    eta_pp = (g_arr * t_arr * x / (1.0 + x**2)).sum(axis=1)
-    return np.hypot(eta_p, eta_pp)
+    if np.all(w == 0.0):
+        return np.full(len(w), spectrum_viscosity(g, t))
+    gp, gpp = spectrum_moduli(w, g, t)
+    out = np.empty(len(w))
+    zero = w == 0.0
+    out[zero] = spectrum_viscosity(g, t)
+    out[~zero] = np.hypot(gp[~zero], gpp[~zero]) / np.abs(w[~zero])
+    return out
 
 
 def relaxation_series_kernel(t, w, tau, rule="double"):
@@ -184,9 +193,13 @@ def first_passage_time(s, Z_a, dilution=False, nu=1.875, points=4001):
         return np.zeros_like(s)
     y = np.linspace(0, s_max, points)
     U = arm_potential(y, Z_a, dilution, nu)
-    inner = np.concatenate([[0.0], np.cumsum(0.5 * (np.exp(-U)[1:] + np.exp(-U)[:-1]) * np.diff(y))])
-    f = np.exp(U) * inner
-    outer = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * np.diff(y))])
+    dy = np.diff(y)
+    dU = np.diff(U)
+    edU = np.exp(dU)
+    f = np.zeros(len(y))
+    for k in range(len(dy)):
+        f[k + 1] = edU[k] * f[k] + 0.5 * dy[k] * (edU[k] + 1.0)
+    outer = np.concatenate([[0.0], np.cumsum(0.5 * (f[1:] + f[:-1]) * dy)])
     return np.interp(s, y, outer)
 
 

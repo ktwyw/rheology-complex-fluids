@@ -59,17 +59,30 @@ def fixed_angle_chain(n, samples, rng, valence_angle_deg=109.5, bond=1.0, positi
 def r2_fixed_angle(n, valence_angle_deg=109.5, bond=1.0):
     """Exact mean-square end-to-end distance of the chain with a fixed valence angle and free rotation:
     n l^2 [(1 + a)/(1 - a) - 2 a (1 - a^n) / (n (1 - a)^2)], a = -cos(valence angle)."""
-    n_in = n
-    n = np.asarray(n, float)
-    if np.any(n < 0) or bond <= 0:
-        raise ValueError("need n >= 0 and bond > 0")
-    a = -np.cos(np.radians(valence_angle_deg))
-    if abs(1.0 - a) < 1e-8:
-        eps = 1.0 - a
-        out = bond**2 * (n**2 - eps * n * (n**2 - 1.0) / 3.0)
-    else:
-        out = bond**2 * (n * (1.0 + a) / (1.0 - a) - 2.0 * a * (1.0 - a**n) / (1.0 - a) ** 2)
-    return float(out) if np.ndim(n_in) == 0 else out
+    n_in, ang_in = n, valence_angle_deg
+    n_arr = np.asarray(n, float)
+    ang_arr = np.asarray(valence_angle_deg, float)
+    if np.any(n_arr < 0) or bond <= 0 or np.any((ang_arr <= 0) | (ang_arr > 180)):
+        raise ValueError("need n >= 0, bond > 0 and 0 < valence_angle_deg <= 180")
+    theta = np.radians(ang_arr)
+    eps = 2.0 * np.cos(0.5 * theta) ** 2  # 1 - a in [0, 2), cancellation-free near 180 deg
+    n_b, eps_b = np.broadcast_arrays(n_arr, eps)
+    rod = (eps_b < 0.5) & (n_b * eps_b < 1e-3)
+    eps_safe = np.where(rod, 0.1, eps_b)
+    a_safe = 1.0 - eps_safe
+    pow_term = np.where(
+        a_safe > 0.0,
+        -np.expm1(n_b * np.log1p(-np.where(a_safe > 0.0, eps_safe, 0.1))),
+        1.0 - a_safe**n_b,
+    )
+    exact = n_b * (2.0 - eps_safe) / eps_safe - 2.0 * a_safe * pow_term / eps_safe**2
+    series = (
+        n_b**2
+        - eps_b * n_b * (n_b**2 - 1.0) / 3.0
+        + eps_b**2 * n_b * (n_b**2 - 1.0) * (n_b - 2.0) / 12.0
+    )
+    out = bond**2 * np.where(rod, series, exact)
+    return float(out) if (np.ndim(n_in) == 0 and np.ndim(ang_in) == 0) else out
 
 
 def rg2_freely_jointed(n, bond=1.0):

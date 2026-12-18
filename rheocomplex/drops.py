@@ -223,9 +223,12 @@ def psi1_coefficient(p):
 def dynamic_viscosity(omega, p, lam_d):
     """Complex intrinsic viscosity [eta'] - i [eta''] of a dilute emulsion in small-amplitude oscillation (one
     relaxation time tau).  Returns ([eta'], [eta''])."""
+    from .chains import _maxwell_kernels
+
     x = np.asarray(omega, float) * lam_d * relaxation_factor(p)
     hi, lo = high_frequency_coefficient(p), taylor_coefficient(p)
-    return hi + (lo - hi) / (1 + x**2), (lo - hi) * x / (1 + x**2)
+    ks, kl = _maxwell_kernels(x)
+    return hi + (lo - hi) * (1.0 - ks), (lo - hi) * kl
 
 
 def critical_capillary_taylor(p):

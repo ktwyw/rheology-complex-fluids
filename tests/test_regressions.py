@@ -29,7 +29,7 @@ from rheocomplex import temperature as tp
 
 
 def test_package_lazy_submodules_and_exports():
-    assert rheocomplex.__version__ == "1.1.0"
+    assert rheocomplex.__version__ == "1.1.1"
     assert rheocomplex.plotting is pl
     assert rheocomplex.reference is ref
     with pytest.raises(AttributeError):
@@ -330,3 +330,88 @@ def test_plotting_style_helpers_and_validation():
         pl.figure(1, 3)
     with pytest.raises(ValueError):
         pl.figure(True, 1)
+
+
+def test_v1_1_1_second_pass_asymptotics_and_isolation():
+    """Second-pass regression suite covering pure-NumPy subprocess isolation and extreme asymptotics."""
+    import subprocess
+    import sys
+
+    # 1. Clean subprocess pure-NumPy core isolation
+    proc = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            (
+                "import sys, rheocomplex; "
+                "assert 'scipy' not in sys.modules, 'scipy loaded eagerly'; "
+                "assert 'matplotlib' not in sys.modules, 'matplotlib loaded eagerly'"
+            ),
+        ],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert proc.returncode == 0
+
+    # 2. Extreme oblate thin-disk limit: [eta]_0 -> 32 / (15 pi r) as r -> 0
+    for r_disk in (1e-4, 1e-6):
+        eta0_disk = ss.low_pe_viscosity(r_disk)
+        assert eta0_disk == pytest.approx(32.0 / (15.0 * np.pi * r_disk), rel=2e-3)
+
+    # 3. Stiff long-chain r2_fixed_angle (n * (1 - a) ~ O(1) with 1 - a < 1e-8) and array angles
+    r2_stiff = co.r2_fixed_angle(1e9, valence_angle_deg=179.995)
+    assert r2_stiff > 0.0
+    eps = 2.0 * np.cos(0.5 * np.radians(179.995)) ** 2
+    r2_expected = 1e9 * (2.0 - eps) / eps - 2.0 * (1.0 - eps) * (-np.expm1(1e9 * np.log1p(-eps))) / eps**2
+    assert r2_stiff == pytest.approx(r2_expected, rel=1e-10)
+    arr_ang = co.r2_fixed_angle(10, np.array([109.5, 180.0]))
+    assert arr_ang.shape == (2,) and arr_ang[1] == pytest.approx(100.0)
+
+    # 4. Large-kappa*a screened_coulomb (2 * kap * a > 1000) without exp overflow
+    kap_salt = fo.kappa(0.1)
+    a_big = 500e-9
+    v0 = cl.screened_coulomb(2 * a_big + 2e-9, a_big, 0.03, kap_salt)
+    v2 = cl.screened_coulomb(2 * a_big + 2e-9, a_big, 0.03, kap_salt, derivative=2)
+    assert np.isfinite(v0) and v0 > 0 and np.isfinite(v2) and v2 > 0
+
+    # 5. High-Pe planar_distribution convergence to Jeffery orbit density max = r / pi
+    _, f_hi = jf.planar_distribution(1e5, 5.0)
+    assert float(np.max(f_hi)) == pytest.approx(5.0 / np.pi, rel=1.5e-2)
+    with pytest.raises(ValueError):
+        jf.planar_distribution_spectral(-1.0, 2.0)
+
+    # 6. Far-field disturbance_velocity without ambient-flow cancellation + near-contact hamaker_spheres
+    E_ext = np.diag([1.0, -0.5, -0.5])
+    u_far = ein.disturbance_velocity([[1e6, 0.0, 0.0]], E_ext, a=1.0)
+    assert u_far[0, 0] == pytest.approx(-2.5 / (1e6) ** 2, rel=1e-9)
+    v_near = fo.hamaker_spheres(1e-16, 1.0, 1e-20)
+    assert np.isfinite(v_near) and v_near == pytest.approx(fo.hamaker_near(1e-16, 1.0, 1e-20), rel=1e-12)
+    assert isinstance(fo.dlvo(2e-9, 100e-9, 1e-20, 0.03, 1e-3, model="pb"), float)
+
+    # 7. Boundary-layer gaussian_profile at strong centre focusing and strong wall migration
+    assert gp.gaussian_profile(0.5e-3, 1e-3, 1e7) == pytest.approx(2.0 * np.sqrt(1e7 / np.pi), rel=1e-5)
+    assert gp.gaussian_profile(0.0, 1e-3, -1e6) == pytest.approx(2.0e6, rel=1e-4)
+
+    # 8. Capillary tiny-Q bracket, crossover underflow safety, farris_viscosity, MFPT recurrence, and direct helpers
+    dp_tiny, rw_tiny, app_tiny = sm.capillary_pressure_drop(1e-40, 1e-3, 0.02, lambda r: np.full_like(r, 1000.0))
+    assert rw_tiny == pytest.approx(app_tiny, rel=1e-4) and dp_tiny > 0
+    wc, gc = sm.crossover(np.array([1.0]), np.array([1e-30]), lo=1e-6, hi=1e32)
+    assert wc == pytest.approx(1e30, rel=2e-2) and gc == pytest.approx(0.5, rel=2e-2)
+    assert np.isnan(pk.farris_viscosity(1.0, 0.0))
+    with pytest.raises(ValueError):
+        pk.farris_viscosity(0.4, 1.2)
+    assert float(rp.tube_survival(0.0, 2.0)[0]) == 1.0
+    mfpt_big = bl.first_passage_time([0.2], Z_a=500.0, dilution=False)
+    assert np.isfinite(mfpt_big[0]) and mfpt_big[0] > 0
+    _, y_pb = ref.pb_plates_fd(2.0, 2000.0, n=500)
+    assert np.isfinite(y_pb).all() and y_pb[-1] == pytest.approx(2.0)
+
+    # Direct coverage of drops.drop_time / shape_rate and reference.spheroid_points / stokeslet
+    assert dr.drop_time(1e-6, 1e-3, 0.02) == pytest.approx(5e-8)
+    sr = dr.shape_rate(np.zeros((3, 3)), E_ext, p=1.0, lam_d=1.0)
+    assert sr[0, 0] == pytest.approx(1.0)
+    pts_s = ref.spheroid_points(2.0, 1.0, [0.0, 0.0, 1.0], 72)
+    assert pts_s.shape == (72, 3) and np.allclose((pts_s[:, 0] ** 2 + pts_s[:, 1] ** 2) + (pts_s[:, 2] / 2.0) ** 2, 1.0)
+    G_st = ref.stokeslet(np.array([[1.0, 0.0, 0.0]]), np.array([[0.0, 0.0, 0.0]]), eta=1.0)
+    assert G_st.shape == (1, 1, 3, 3) and G_st[0, 0, 0, 0] == pytest.approx(2.0 / (8.0 * np.pi))

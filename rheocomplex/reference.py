@@ -215,7 +215,7 @@ def pb_plates_fd(y0, kh, n=2000, tol=1e-12):
     from scipy.linalg import solve_banded
     x = np.linspace(0, 0.5 * kh, n + 1)
     h = x[1]
-    y = y0 / np.cosh(0.5 * kh) * np.cosh(x)                       # linear solution as the start
+    y = y0 * (np.exp(x - 0.5 * kh) + np.exp(-x - 0.5 * kh)) / (1.0 + np.exp(-kh))  # linear solution, overflow-free
     for _ in range(80):
         F = np.empty(n)
         F[0] = 2 * (y[1] - y[0]) / h**2 - np.sinh(y[0])            # symmetry at the mid-plane

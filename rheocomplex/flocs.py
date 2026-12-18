@@ -74,8 +74,10 @@ def cluster_cluster_aggregation(N=2000, phi=0.02, seed=1, max_moves=30000000, st
     a merger, 'clusters' (list of coordinate arrays at the end, unwrapped: each cluster is connected without
     reference to the periodic images; take them modulo 'box' for positions in the box), 'box', and 'history'
     (moves, number of clusters)."""
+    if N < 1 or not (0 < phi <= 1) or not (0 < sticking_probability <= 1):
+        raise ValueError("need N >= 1, 0 < phi <= 1, and 0 < sticking_probability <= 1")
     rng = np.random.default_rng(seed)
-    L = int(round((N / phi) ** (1 / 3)))
+    L = max(int(round((N / phi) ** (1 / 3))), int(np.ceil(N ** (1 / 3))))
     flat = rng.choice(L**3, N, replace=False)
     xyz = np.array(np.unravel_index(flat, (L, L, L))).T
     grid = np.zeros((L, L, L), np.int32)
@@ -198,12 +200,18 @@ def strain_limit_exponent(D, x=1.3, regime="strong"):
 
 def structure_equilibrium(rate, k_build, k_break):
     """Equilibrium of d lambda/dt = k_build (1 - lambda) - k_break rate lambda: 1 / (1 + k_break rate / k_build)."""
-    return 1 / (1 + k_break * np.asarray(rate, float) / k_build)
+    r = np.asarray(rate, float)
+    if np.any(r < 0) or k_build <= 0 or k_break < 0:
+        raise ValueError("need rate >= 0, k_build > 0 and k_break >= 0")
+    return 1 / (1 + k_break * r / k_build)
 
 
 def structure_stress(rate, lam, sigma_y, eta_inf, eta_str):
     """Stress of the structural model: lambda sigma_y + (eta_inf + eta_str lambda) rate."""
-    return lam * sigma_y + (eta_inf + eta_str * lam) * np.asarray(rate, float)
+    r = np.asarray(rate, float)
+    if np.any(r < 0):
+        raise ValueError("rate must be non-negative")
+    return lam * sigma_y + (eta_inf + eta_str * lam) * r
 
 
 def steady_flow_curve(rate, sigma_y, eta_inf, eta_str, k_build, k_break):
@@ -214,8 +222,11 @@ def steady_flow_curve(rate, sigma_y, eta_inf, eta_str, k_build, k_break):
 def structure_step(t, lam0, rate, k_build, k_break):
     """Structure parameter at the time t after the rate is set to 'rate' with lambda = lam0 at t = 0:
     exponential approach to the equilibrium with the rate constant k_build + k_break rate."""
+    t_arr = np.asarray(t, float)
+    if np.any(t_arr < 0):
+        raise ValueError("t must be non-negative")
     le = structure_equilibrium(rate, k_build, k_break)
-    return le + (lam0 - le) * np.exp(-(k_build + k_break * rate) * np.asarray(t, float))
+    return le + (lam0 - le) * np.exp(-(k_build + k_break * np.asarray(rate, float)) * t_arr)
 
 
 def evolve_structure(t, rate_of_t, lam0, k_build, k_break):
@@ -237,7 +248,8 @@ def chain_stiffness(points, direction, kappa=1.0):
     kappa dtheta^2 / 2 per joint), clamped at its first bond and pulled at its last point along 'direction'.
     A force F at the end puts the moment F x (lever arm) on each joint; in a plane the end moves by
     F sum_i s_i^2 / kappa, with s_i the distance of joint i from the line of the force (Kantor and Webman 1984).
-    'points' are the joint positions in the plane of bending (n by 2), the first one clamped."""
+    'points' are the joint positions in the plane of bending (n + 1 by 2), with points[0] pinned to a fixed
+    tangent wall by an angular spring of constant kappa (so all n joints points[:-1] bend)."""
     p = np.asarray(points, float)
     d = np.asarray(direction, float)
     norm_d = float(np.linalg.norm(d))

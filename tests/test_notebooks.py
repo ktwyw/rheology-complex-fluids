@@ -166,33 +166,41 @@ def test_mathjax_gfm_and_markdown_hygiene():
     ]
     for doc in doc_files:
         text = doc.read_text(encoding="utf-8")
-        check_source(doc.relative_to(ROOT).as_posix(), text)
-        if doc.name in ("README.md", "CHANGELOG.md"):
-            # Strip fenced code blocks before checking GFM inline-math boundary rules
-            text_no_code = re.sub(r"```.*?```", "", text, flags=re.S)
-            assert "($" not in text_no_code, f"{doc.name}: avoid '($' which breaks GitHub GFM inline math"
-            assert "$)" not in text_no_code, f"{doc.name}: avoid '$)' which breaks GitHub GFM inline math"
-            assert "-$" not in text_no_code, f"{doc.name}: avoid '-$' which breaks GitHub GFM inline math"
-            for m in re.finditer(r"(?<!\\)\$[^$\n]+(?<!\\)\$", text_no_code):
-                expr = m.group(0)
-                start, end = m.span()
-                prev_ch = text_no_code[start - 1] if start > 0 else " "
-                next_ch = text_no_code[end] if end < len(text_no_code) else " "
-                assert not prev_ch.isalnum(), (
-                    f"{doc.name}: alphanumeric char {prev_ch!r} attached before inline math {expr!r}"
-                )
-                assert not next_ch.isalnum(), (
-                    f"{doc.name}: alphanumeric char {next_ch!r} attached after inline math {expr!r}"
-                )
-                assert not re.search(r"\\[,;: %]", expr), (
-                    f"{doc.name}: GFM unescapes backslash spacing/% inside inline math: {expr!r}"
-                )
-            for line in text_no_code.splitlines():
-                if line.lstrip().startswith("|"):
-                    for m in re.finditer(r"\$[^$\n]+\$", line):
-                        assert "|" not in m.group(0), (
-                            f"{doc.name}: unescaped pipe inside inline math on table row: {m.group(0)!r}"
-                        )
+        rel_name = doc.relative_to(ROOT).as_posix()
+        check_source(rel_name, text)
+        text_no_code = re.sub(r"```.*?```", "", text, flags=re.S)
+        text_no_code = re.sub(r"`+[^`\n]+`+", "", text_no_code)
+        text_no_code = re.sub(r"\$\$.*?\$\$", "", text_no_code, flags=re.S)
+        assert "($" not in text_no_code, f"{rel_name}: avoid '($' which breaks GitHub GFM inline math"
+        assert "$)" not in text_no_code, f"{rel_name}: avoid '$)' which breaks GitHub GFM inline math"
+        assert "-$" not in text_no_code, f"{rel_name}: avoid '-$' which breaks GitHub GFM inline math"
+        for m in re.finditer(r"(?<!\\)\$(?!\$)([^$\n]+?)(?<!\\)\$", text_no_code):
+            expr = m.group(0)
+            inner = m.group(1)
+            start, end = m.span()
+            prev_ch = text_no_code[start - 1] if start > 0 else " "
+            next_ch = text_no_code[end] if end < len(text_no_code) else " "
+            assert not inner[0].isspace() and not inner[-1].isspace(), (
+                f"{rel_name}: leading/trailing space inside inline math breaks GFM: {expr!r}"
+            )
+            assert "%" not in inner, (
+                f"{rel_name}: '%' inside inline math breaks GFM/KaTeX: {expr!r}"
+            )
+            assert not prev_ch.isalnum(), (
+                f"{rel_name}: alphanumeric char {prev_ch!r} attached before inline math {expr!r}"
+            )
+            assert not next_ch.isalnum(), (
+                f"{rel_name}: alphanumeric char {next_ch!r} attached after inline math {expr!r}"
+            )
+            assert not re.search(r"\\[,;: ]", inner), (
+                f"{rel_name}: GFM unescapes backslash spacing inside inline math: {expr!r}"
+            )
+        for line in text_no_code.splitlines():
+            if line.lstrip().startswith("|"):
+                for m in re.finditer(r"(?<!\\)\$(?!\$)([^$\n]+?)(?<!\\)\$", line):
+                    assert "|" not in m.group(0), (
+                        f"{rel_name}: unescaped pipe inside inline math on table row: {m.group(0)!r}"
+                    )
 
     for path in _all_notebooks():
         nb = nbformat.read(path, as_version=4)

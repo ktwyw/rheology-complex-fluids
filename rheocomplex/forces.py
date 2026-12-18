@@ -65,7 +65,9 @@ def hamaker_spheres(H, a, A):
     s_small = np.where(s < 1e-2, s, 0.0)
     series = -(A / 6.0) * s**3 * np.sum(((n - 2.0) / (2.0 * n)) * s_small[..., None] ** (n - 3.0), axis=-1)
     s_safe = np.where(s < 1e-2, 0.5, s)
-    exact = -(A / 6.0) * (0.5 * s_safe / (1.0 - s_safe) + 0.5 * s_safe + np.log1p(-s_safe))
+    one_minus_s = H * (4.0 * a + H) / (2.0 * a + H) ** 2
+    one_minus_safe = np.where(s < 1e-2, 0.5, one_minus_s)
+    exact = -(A / 6.0) * (0.5 * s_safe / one_minus_safe + 0.5 * s_safe + np.log(one_minus_safe))
     out = np.where(s < 1e-2, series, exact)
     return float(out) if np.ndim(H_in) == 0 else out
 
@@ -134,9 +136,11 @@ def pb_sphere_integral(y0, kH, n=3000):
     mid-plane potential, which avoids solving for it at each gap."""
     if y0 < 0:
         raise ValueError("y0 must be non-negative")
-    kH = np.atleast_1d(np.asarray(kH, float))
+    kH_in = np.asarray(kH, float)
+    kH = np.atleast_1d(kH_in)
     if y0 == 0:
-        return np.zeros_like(kH)
+        zeros = np.zeros_like(kH)
+        return float(zeros.flat[0]) if kH_in.ndim == 0 else zeros.reshape(kH_in.shape)
     g = np.tanh(y0 / 4)
     # mid-plane potentials from just below y0 (small gap) down to very small values (large gap)
     ym = y0 * np.concatenate([1 - np.geomspace(1e-9, 0.5, n // 2), np.geomspace(0.5, 1e-7, n // 2)[1:]])
@@ -148,7 +152,8 @@ def pb_sphere_integral(y0, kH, n=3000):
     segW = 0.5 * (W[1:] + W[:-1]) * np.diff(x)
     I = np.concatenate([np.cumsum(segW[::-1])[::-1], [0.0]]) + tail
     out = np.interp(np.clip(kH, x[0], x[-1]), x, I)
-    return np.where(kH > x[-1], 64 * g**2 * np.exp(-np.minimum(kH, 700.0)), out)   # weak overlap beyond the table
+    res = np.where(kH > x[-1], 64 * g**2 * np.exp(-np.minimum(kH, 700.0)), out)   # weak overlap beyond the table
+    return float(res.flat[0]) if kH_in.ndim == 0 else res.reshape(kH_in.shape)
 
 
 def double_layer_pb(H, a, psi0, kap, z=1, eps_r=EPS_WATER, T=T_ROOM):
@@ -197,7 +202,13 @@ def barrier(a, A, psi0, c_molar, z=1, model="weak", H_min=0.2e-9, n=3000, T=T_RO
     H_hi = max(50.0 * a, 20.0 * float(debye_length(c_molar, z, eps_r, T)))
     H = np.geomspace(H_min, H_hi, n)
     V = dlvo(H, a, A, psi0, c_molar, z, model, T=T, **kw)
-    k = int(np.argmax(V))
+    loc = np.nonzero((V[1:-1] >= V[:-2]) & (V[1:-1] >= V[2:]))[0] + 1
+    if len(loc) > 0:
+        k = int(loc[np.argmax(V[loc])])
+        if V[0] > V[k]:
+            k = 0
+    else:
+        k = int(np.argmax(V[:-1]))
     return float(V[k]), float(H[k])
 
 

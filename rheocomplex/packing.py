@@ -42,6 +42,8 @@ def random_close_packing(N=300, size_ratio=1.0, xi=0.0, rate=2e-3, seed=1, max_i
     one without any overlap; s_out is reduced by the fraction 'rate' of its distance from s_in in every iteration,
     until the two meet.  Returns a dictionary with the volume fraction phi (at the scale s_in), the positions x,
     the radii, the iterations and, if history=True, the two volume fractions against the iteration."""
+    if N < 2:
+        raise ValueError("need at least 2 spheres")
     if size_ratio < 1.0:
         raise ValueError("size_ratio must be >= 1.0 (large radius over small radius)")
     rng = np.random.default_rng(seed)
@@ -108,13 +110,17 @@ def farris_viscosity(phi, xi, phi_m=0.63):
     """Method of Farris (1968) for widely separated sizes: the small spheres and the liquid form a medium of
     relative viscosity eta_r(phi_s') in which the large spheres are suspended at their own volume fraction,
     eta_r = eta_r(phi_s') eta_r(phi_l), with phi_l = (1 - xi) phi and phi_s' = xi phi / (1 - phi_l)."""
+    phi_in, xi_in = phi, xi
     phi, xi = np.broadcast_arrays(np.asarray(phi, float), np.asarray(xi, float))
+    if np.any(phi < 0) or np.any((xi < 0) | (xi > 1)):
+        raise ValueError("need phi >= 0 and 0 <= xi <= 1")
     phi_l = (1 - xi) * phi
-    phi_s = xi * phi / (1 - phi_l)
+    denom = np.where(phi_l < 1.0, 1.0 - phi_l, 1.0)
+    phi_s = np.where(phi_l < 1.0, xi * phi / denom, np.inf)
     out = np.full(phi.shape, np.nan)
     ok = (phi_l < phi_m) & (phi_s < phi_m)
     out[ok] = krieger_dougherty(phi_s[ok], phi_m) * krieger_dougherty(phi_l[ok], phi_m)
-    return out
+    return float(out) if (np.ndim(phi_in) == 0 and np.ndim(xi_in) == 0) else out
 
 
 def fibre_extensional_viscosity(phi, r):
@@ -127,9 +133,10 @@ def fibre_extensional_viscosity(phi, r):
 
 
 def fibre_extensional_viscosity_dilute(phi, r):
-    """The same for isolated aligned slender fibres (Chapter 4): 3 + 4 phi r^2 / (3 (ln 2r - 3/2))."""
+    """Uniaxial extensional viscosity over eta_s of isolated aligned circular-cylinder fibres of aspect ratio r = L/d
+    (Batchelor 1971; Mewis and Metzner 1974): 3 + 2 phi r^2 / (3 (ln 2r - 3/2))."""
     phi = np.asarray(phi, float)
     r_arr = np.asarray(r, float)
     if np.any(phi < 0) or np.any(phi >= 1) or np.any(r_arr <= 0.5 * np.exp(1.5)):
         raise ValueError("need 0 <= phi < 1 and ln(2r) > 3/2")
-    return 3 + 4 * phi * r_arr**2 / (3 * (np.log(2 * r_arr) - 1.5))
+    return 3 + 2 * phi * r_arr**2 / (3 * (np.log(2 * r_arr) - 1.5))

@@ -34,7 +34,7 @@ Or browse all 32 executed notebooks directly on the [live Jupyter Book site](htt
 
 ## Status
 
-Complete (release `1.1.0`): all 16 chapter notebooks and 16 worked-solution notebooks (64 exercises) are executed in fresh kernels at 180 DPI and verified against independent analytical, boundary-element Stokes (MFS), finite-difference, finite-volume, Brownian dynamics, and Monte Carlo checks.
+Complete (release `1.1.1`): all 16 chapter notebooks and 16 worked-solution notebooks (64 exercises) are executed in fresh kernels at 180 DPI and verified against independent analytical, boundary-element Stokes (MFS), finite-difference, finite-volume, Brownian dynamics, and Monte Carlo checks.
 
 ## What the checks show
 
@@ -333,7 +333,7 @@ If you use this book or `rheocomplex` in teaching or research, please cite it us
 @software{wang2026rheocomplex,
   author  = {Wang, Yanwei},
   title   = {Rheology of Complex Fluids by Computing},
-  version = {1.1.0},
+  version = {1.1.1},
   year    = {2026},
   url     = {https://github.com/ktwyw/rheology-complex-fluids}
 }

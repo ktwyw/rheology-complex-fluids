@@ -134,7 +134,7 @@ def make_tube_reptation_escape() -> None:
         px = rng.uniform(-1.12, 1.12)
         py = rng.uniform(-0.34, 0.84)
         d_min = float(np.min(np.hypot(tx - px, ty - py)))
-        if d_min > r_tube + 0.11:
+        if d_min > r_tube + 0.11 and not (px < 0.28 and py > 0.40):
             bg_pts.append((px, py))
     bg_pts_arr = np.array(bg_pts)
 

@@ -42,8 +42,16 @@ def total_velocity(x, E, a=1.0):
 
 def disturbance_velocity(x, E, a=1.0):
     """Velocity disturbance u' = u - E.x caused by the sphere."""
+    if a <= 0:
+        raise ValueError("a must be positive")
+    E = _check_traceless_symmetric(E)
     x = np.atleast_2d(np.asarray(x, dtype=float))
-    return total_velocity(x, E, a) - x @ np.asarray(E, dtype=float).T
+    r = np.linalg.norm(x, axis=1)[:, None]
+    if np.any(r < a * (1 - 1e-12)):
+        raise ValueError("points must lie outside the sphere")
+    Ex = x @ E.T
+    xEx = np.sum(x * Ex, axis=1)[:, None]
+    return -2.5 * a**3 * xEx * x / r**5 - a**5 * (Ex / r**5 - 2.5 * xEx * x / r**7)
 
 
 def disturbance_pressure(x, E, eta=1.0, a=1.0):

@@ -58,14 +58,20 @@ def melt_spectrum(M, w, M_e=17.0, G_N=2.15e5, tau_e=3.0e-4, strand_modes=40):
 
 def shift_spectrum(g, t, T, T_ref=453.15, C1=5.263, C2=130.15, expansion=6.0e-4):
     """The spectrum at the temperature T (K): every time multiplied by a_T (WLF) and every modulus by b_T."""
-    return np.asarray(g) * vertical_shift(T, T_ref, expansion), np.asarray(t) * 10 ** wlf_shift(T, T_ref, C1, C2)
+    log_aT = float(wlf_shift(T, T_ref, C1, C2))
+    if log_aT > 300.0:
+        raise ValueError("WLF shift factor exceeds float64 range near T_inf")
+    return np.asarray(g, float) * vertical_shift(T, T_ref, expansion), np.asarray(t, float) * (10.0**log_aT)
 
 
 def moduli(omega, g, t):
     """(G', G'') in the units of g at the angular frequencies omega."""
-    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(t)[None, :]
-    g = np.asarray(g)[None, :]
-    return (g * x**2 / (1 + x**2)).sum(axis=1), (g * x / (1 + x**2)).sum(axis=1)
+    from .chains import _maxwell_kernels
+
+    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(t, float)[None, :]
+    g = np.asarray(g, float)[None, :]
+    ks, kl = _maxwell_kernels(x)
+    return (g * ks).sum(axis=1), (g * kl).sum(axis=1)
 
 
 def zero_shear_viscosity(g, t):
@@ -83,25 +89,32 @@ def flow_curve(rate, g, t):
     """Shear viscosity at the shear rates given, by the Cox-Merz rule: the magnitude of the complex viscosity
     at the angular frequency equal to the rate."""
     r = np.atleast_1d(np.asarray(rate, float))
-    g_arr = np.asarray(g, float)[None, :]
-    t_arr = np.asarray(t, float)[None, :]
-    x = r[:, None] * t_arr
-    eta_p = (g_arr * t_arr / (1.0 + x**2)).sum(axis=1)
-    eta_pp = (g_arr * t_arr * x / (1.0 + x**2)).sum(axis=1)
-    return np.hypot(eta_p, eta_pp)
+    if np.all(r == 0.0):
+        return np.full(len(r), zero_shear_viscosity(g, t))
+    gp, gpp = moduli(r, g, t)
+    out = np.empty(len(r))
+    zero = r == 0.0
+    out[zero] = zero_shear_viscosity(g, t)
+    out[~zero] = np.hypot(gp[~zero], gpp[~zero]) / np.abs(r[~zero])
+    return out
 
 
 def crossover(g, t, lo=1e-6, hi=1e6, points=2401):
     """Lowest angular frequency at which G' = G'', and the modulus there; (nan, nan) if they do not cross."""
     w = np.geomspace(lo, hi, points)
     gp, gpp = moduli(w, g, t)
-    d = np.log(gp / gpp)
-    k = np.nonzero((d[:-1] < 0) & (d[1:] >= 0))[0]
-    if len(k) == 0:
+    diff = gp - gpp
+    idx = np.nonzero((diff[:-1] < 0) & (diff[1:] >= 0))[0]
+    if len(idx) == 0:
         return np.nan, np.nan
-    k = k[0]
-    f = -d[k] / (d[k + 1] - d[k])
-    return float(w[k] * (w[k + 1] / w[k]) ** f), float(gp[k] * (gp[k + 1] / gp[k]) ** f)
+    k = int(idx[0])
+    if gp[k] > 0 and gpp[k] > 0 and gp[k + 1] > 0 and gpp[k + 1] > 0:
+        d0 = float(np.log(gp[k] / gpp[k]))
+        d1 = float(np.log(gp[k + 1] / gpp[k + 1]))
+        f = 0.0 if d1 == d0 else -d0 / (d1 - d0)
+        return float(w[k] * (w[k + 1] / w[k]) ** f), float(gp[k] * (gp[k + 1] / gp[k]) ** f)
+    f = float(-diff[k] / (diff[k + 1] - diff[k]))
+    return float(w[k] + f * (w[k + 1] - w[k])), float(gp[k] + f * (gp[k + 1] - gp[k]))
 
 
 def viscosity_average(M, w, a):
@@ -157,9 +170,11 @@ def capillary_pressure_drop(Q, radius, length, viscosity_of_rate, points=1000, r
     if Q <= 0 or radius <= 0 or length <= 0 or rate_min <= 0:
         raise ValueError("Q, radius, length and rate_min must be positive")
     apparent = 4 * Q / (np.pi * radius**3)
-    lo, hi = max(apparent / 10, 1e-30), max(apparent * 1e3, 1e-24)
-    while _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q and lo > 1e-30:
+    lo, hi = max(apparent / 10, 1e-100), max(apparent * 1e3, 1e-24)
+    while _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q and lo > 1e-100:
         lo *= 1e-3
+    if _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q:
+        raise ValueError("the flow rate Q is smaller than the flow rate at wall shear rate 1e-100 1/s")
     while _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q and hi < 1e12:
         hi = min(hi * 1e3, 1e12)
     if _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q:

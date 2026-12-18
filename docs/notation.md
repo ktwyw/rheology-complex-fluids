@@ -17,7 +17,7 @@
 | $v_S$ | Stokes settling speed (1.9) | m s⁻¹ |
 | $H$ | height of the sample | m |
 | $t_{0.1}$ | time to settle through 10% of the height (1.10) | s |
-| $\mathrm{Re}_p$ | particle Reynolds number $\rho_s|\dot\gamma| a^2/\eta_s$ (1.11) | – |
+| $\mathrm{Re}_p$ | particle Reynolds number $\rho_s\lvert \dot\gamma\rvert a^2/\eta_s$ (1.11) | – |
 | $\tau$ | relaxation time of the start of settling | s |
 | $c$, $\bar c$ | concentration of particles across a gap, its mean | m⁻³ |
 | $h$ | gap | m |
