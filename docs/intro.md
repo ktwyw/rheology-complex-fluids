@@ -78,7 +78,7 @@ Suspensions, emulsions, and polymer solutions and melts are the complex fluids o
 ## Companion books
 
 - **The Computational Rheology Trilogy:** [Volume I — Fundamentals](https://github.com/ktwyw/computational-rheology-fundamentals) · [Volume II — Applied](https://github.com/ktwyw/computational-rheology-applied) · [Volume III — Advanced](https://github.com/ktwyw/computational-rheology-advanced)
-- **Rheological measurement companion:** [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) (drag flows, pressure-driven & extensional rheometry, instrument dynamics, and signals, following Macosko Ch. 5–8)
+- **Constitutive laws & measurement companions:** [rheology-constitutive-laws](https://github.com/ktwyw/rheology-constitutive-laws) (stress, finite deformation, viscous/plastic liquids, and linear & nonlinear viscoelasticity, following Macosko Ch. 1–4) · [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) (drag flows, pressure-driven & extensional rheometry, instrument dynamics, and signals, following Macosko Ch. 5–8)
 - **Polymer processing & soft matter:** [sheet-die-design](https://github.com/ktwyw/sheet-die-design) · [screw-extrusion](https://github.com/ktwyw/screw-extrusion) · [melt-printing](https://github.com/ktwyw/melt-printing) · [onsager-variational-methods](https://github.com/ktwyw/onsager-variational-methods) · [engbayesopt](https://github.com/ktwyw/engbayesopt)
 
 ## Author & license

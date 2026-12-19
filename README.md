@@ -295,6 +295,7 @@ myst.yml              Jupyter Book 2 configuration
 | [computational-rheology-fundamentals](https://github.com/ktwyw/computational-rheology-fundamentals) | *Computational Rheology Trilogy, Vol. I* — constitutive laws, channel flows, linear viscoelastic memory, Prony identifiability, and inverse checks |
 | [computational-rheology-applied](https://github.com/ktwyw/computational-rheology-applied) | *Computational Rheology Trilogy, Vol. II* — frame-indifferent tensor models, Brownian dynamics, shear banding, yield-stress ADMM, log-conformation viscoelastic flow, and suspensions |
 | [computational-rheology-advanced](https://github.com/ktwyw/computational-rheology-advanced) | *Computational Rheology Trilogy, Vol. III* — viscoelastic PDEs, mixed & spectral elements, curvilinear benchmarks, and mesoscopic melts |
+| [rheology-constitutive-laws](https://github.com/ktwyw/rheology-constitutive-laws) | Stress, finite deformation, elastic solids, viscous & yield-stress liquids, and linear & nonlinear viscoelastic constitutive laws across 16 chapters (following Macosko, 1994, Ch. 1–4) |
 | [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) | Rheological measurement, working equations, corrections, instrument dynamics, and signal analysis across 18 chapters (following Macosko, 1994, Ch. 5–8) |
 | **rheology-complex-fluids** *(this repo)* | Microstructural rheology of dilute & concentrated suspensions, emulsions, colloids, fractal gels, polymer solutions, and entangled melts across 16 chapters (following Macosko, 1994, Ch. 10–11) |
 
@@ -312,7 +313,7 @@ myst.yml              Jupyter Book 2 configuration
 
 ## Roadmap
 
-The 16-chapter core book and its 64 worked solutions are complete, and together with [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing) and the [Computational Rheology Trilogy](https://github.com/ktwyw/computational-rheology-fundamentals) (Volumes I–III) form a unified computational curriculum across rheological measurement, complex-fluid microstructure, and viscoelastic continuum mechanics. Possible future additions to `rheology-complex-fluids` include:
+The 16-chapter core book and its 64 worked solutions are complete, and together with [rheology-constitutive-laws](https://github.com/ktwyw/rheology-constitutive-laws), [rheometry-by-computing](https://github.com/ktwyw/rheometry-by-computing), and the [Computational Rheology Trilogy](https://github.com/ktwyw/computational-rheology-fundamentals) (Volumes I–III) form a unified computational curriculum across constitutive laws, rheological measurement, complex-fluid microstructure, and viscoelastic continuum mechanics. Possible future additions to `rheology-complex-fluids` include:
 
 - Stokesian Dynamics pair-lubrication benchmarks extending Chapter 7's hard-sphere Brownian dynamics into hydrocluster shear thickening.
 - Convective constraint release (CCR) and chain-stretch tube equations (Marrucci–Ianniruberto / Rolie-Poly) extending Chapter 13's basic Doi–Edwards tube model to fast extensional flows.
