@@ -6,6 +6,8 @@ solution (Daoud et al. 1975).  NumPy only."""
 
 import numpy as np
 
+from ._validation import as_real_array
+
 __all__ = ["N_AVOGADRO", "PHI_FLORY", "NU_SAW", "freely_jointed_chain", "fixed_angle_chain", "r2_fixed_angle",
            "rg2_freely_jointed", "r4_freely_jointed", "end_distance_density", "radius_of_gyration_squared",
            "saw_enumerate", "SAW_COUNTS", "pivot_saw", "block_error", "flory_expansion", "flory_local_exponent",
@@ -216,22 +218,55 @@ def block_error(values, blocks=20):
     return float(v.mean()), float(b.std(ddof=1) / np.sqrt(blocks))
 
 
+def _flory_delta_and_u(z_arr: np.ndarray):
+    """Solve alpha^5 - alpha^3 = z without small-z cancellation or large-z overflow.
+
+    For z <= 1: solve (1 + d)^3 * d * (2 + d) = z for d = alpha - 1 >= 0 (alpha = 1 + d).
+    For z > 1:  solve u^5 - c * u^3 - 1 = 0 for u = alpha / z^(1/5) in (1, 1.3248), where c = z^(-2/5) < 1.
+    """
+    small = z_arr <= 1.0
+    zs = np.where(small, z_arr, 0.0)
+    d = 0.5 * zs / (1.0 + 0.65 * zs)
+    for _ in range(12):
+        opd = 1.0 + d
+        f = (opd ** 3) * d * (2.0 + d) - zs
+        fp = (opd ** 2) * (2.0 + 8.0 * d + 5.0 * d * d)
+        d = np.maximum(d - f / fp, 0.0)
+
+    zb = np.where(small, 1.0, z_arr)
+    c = zb ** (-0.4)
+    u = 1.0 + 0.2 * c
+    for _ in range(12):
+        u2 = u * u
+        f = u2 * u2 * u - c * u2 * u - 1.0
+        fp = u2 * (5.0 * u2 - 3.0 * c)
+        u = np.maximum(u - f / fp, 1.0)
+    return small, d, u, zb
+
+
 def flory_expansion(z):
-    """Expansion factor alpha from alpha^5 - alpha^3 = z (z >= 0), by Newton's method."""
-    z = np.asarray(z, float)
-    if np.any(z < 0):
-        raise ValueError("z must not be negative (below the theta temperature the equation does not apply)")
-    a = np.maximum(1.0 + 0.5 * z, 1.0) ** 0.4 + 0.2 * np.minimum(z, 1.0)
-    for _ in range(60):
-        a = a - (a**5 - a**3 - z) / (5 * a**4 - 3 * a**2)
-    return a
+    """Expansion factor alpha from alpha^5 - alpha^3 = z (z >= 0), by scale-safe Newton iteration."""
+    z_in = z
+    z_arr = as_real_array(z, "z", non_negative=True)
+    small, d, u, zb = _flory_delta_and_u(z_arr)
+    out = np.where(small, 1.0 + d, (zb ** 0.2) * u)
+    return float(out) if np.ndim(z_in) == 0 else out
 
 
 def flory_local_exponent(z):
     """d ln(alpha) / d ln(M) at fixed temperature, where z is proportional to M^(1/2):
-    (alpha^2 - 1) / (2 (5 alpha^2 - 3)); it rises from 0 to 1/10."""
-    a = flory_expansion(z)
-    return (a**2 - 1) / (2 * (5 * a**2 - 3))
+    (alpha^2 - 1) / (2 (5 alpha^2 - 3)) = z / (2 (2 alpha^3 + 5 z)); it rises smoothly from 0 to 1/10."""
+    z_in = z
+    z_arr = as_real_array(z, "z", non_negative=True)
+    small, d, u, zb = _flory_delta_and_u(z_arr)
+    a_small = 1.0 + d
+    # Using alpha^5 - alpha^3 = z eliminates alpha^2 - 1 subtraction near z = 0:
+    # (alpha^2 - 1) / (2 (5 alpha^2 - 3)) = alpha^3 (alpha^2 - 1) / (2 (5 alpha^5 - 3 alpha^3)) = z / (2 (5 z + 2 alpha^3))
+    exp_small = z_arr / (2.0 * (5.0 * z_arr + 2.0 * (a_small ** 3)))
+    # For z > 1, factor out z so large z up to 1e300 never overflows alpha^3:
+    exp_big = 1.0 / (2.0 * (5.0 + 2.0 * (u ** 3) * (zb ** (-0.4))))
+    out = np.where(small, exp_small, exp_big)
+    return float(out) if np.ndim(z_in) == 0 else out
 
 
 def flory_fox(r2_cm2, M, phi=PHI_FLORY):

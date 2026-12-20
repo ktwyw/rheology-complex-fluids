@@ -7,6 +7,7 @@ The symmetry semi-axis is a, the equatorial semi-axis b, the axis ratio r = a/b;
 
 import numpy as np
 
+from ._validation import as_int_param, as_real_array, as_real_float
 from .einstein import _check_traceless_symmetric
 from .jeffery import shape_factor
 
@@ -32,9 +33,7 @@ def resistance_functions(r):
     """Resistance functions of a spheroid of axis ratio r, made dimensionless with the symmetry semi-axis a:
     torque 8 pi eta a^3 Y^C, coupling Y^H, stresslet (20/3) pi eta a^3 (X^M, Y^M, Z^M).  The closed forms for the
     prolate spheroid are continued to the oblate one (imaginary eccentricity).  Returns a dictionary."""
-    r = float(r)
-    if r <= 0:
-        raise ValueError("the axis ratio must be positive")
+    r = as_real_float(r, "r", positive=True)
     if abs(r - 1.0) < 0.05:
         s = (r - 1.0) * (r + 1.0) / (r * r)
         m = np.arange(18, dtype=float)
@@ -125,7 +124,8 @@ class OrientationSolver:
     The polar axis is the 3-axis (the vorticity axis of the simple shear u1 = gamma_dot x2)."""
 
     def __init__(self, lmax=24):
-        if lmax % 2 or lmax < 2:
+        lmax = as_int_param(lmax, "lmax", min_value=2)
+        if lmax % 2:
             raise ValueError("lmax must be even and at least 2")
         self.lmax = lmax
         nmu, nph = lmax + 4, 2 * lmax + 8
@@ -174,13 +174,17 @@ class OrientationSolver:
         K = (adv * self.w) @ self.Y.T
         return K - np.diag(self.l * (self.l + 1.0))
 
-    def steady(self, L, r):
-        """Steady distribution on the quadrature points (normalised to 1 over the sphere)."""
+    def steady_coefficients(self, L, r):
+        """Spherical-harmonic coefficients c of the steady orientation distribution (c[0] = (4 pi)^(-1/2))."""
         M = self.operator(L, r)
         c = np.zeros(len(self.l))
-        c[0] = 1 / np.sqrt(4 * np.pi)
+        c[0] = 1.0 / np.sqrt(4.0 * np.pi)
         c[1:] = np.linalg.solve(M[1:, 1:], -M[1:, 0] * c[0])
-        return c @ self.Y
+        return c
+
+    def steady(self, L, r):
+        """Steady distribution on the quadrature points (normalised to 1 over the sphere)."""
+        return self.steady_coefficients(L, r) @ self.Y
 
     def evolve(self, f0, L, r, t):
         """Distribution at the times t (array, increasing from 0) from the distribution f0 on the quadrature points,
@@ -210,19 +214,74 @@ def particle_stress(E, A2, A4, r, D_r=1.0):
     return dev(hyd + bro), dev(bro)
 
 
+def _isotropic_fourth_moment():
+    I4 = np.zeros((3, 3, 3, 3))
+    for i in range(3):
+        for j in range(3):
+            for k in range(3):
+                for l_ in range(3):
+                    I4[i, j, k, l_] = ((i == j) * (k == l_) + (i == k) * (j == l_) + (i == l_) * (j == k)) / 15.0
+    return I4
+
+
+_ISO_A2 = np.eye(3) / 3.0
+_ISO_A4 = _isotropic_fourth_moment()
+
+
 def shear_functions(Pe, r, solver=None):
     """Steady simple shear u1 = gamma_dot x2 with Pe = gamma_dot / D_r.  Returns the intrinsic viscosity
     [eta] = (eta - eta_s) / (eta_s phi), the intrinsic normal stress differences N1 / (eta_s phi D_r) and
     N2 / (eta_s phi D_r), and the Brownian part of the intrinsic viscosity."""
+    Pe_v = as_real_float(Pe, "Pe")
+    r_v = as_real_float(r, "r", positive=True)
     solver = solver or OrientationSolver(24)
+    if Pe_v == 0.0:
+        return low_pe_viscosity(r_v), 0.0, 0.0, stress_coefficients(r_v)[3] * shape_factor(r_v) / 15.0
+
+    # At small |Pe|, separate odd (O(Pe), O(Pe^3)) and even (O(Pe^2), O(Pe^4)) perturbation modes of the
+    # Galerkin operator so [eta] and [N_1], [N_2] suffer zero O(1) isotropic-moment cancellation down to |Pe| = 1e-150.
+    if abs(Pe_v) < 1e-2:
+        L1 = np.zeros((3, 3))
+        L1[0, 1] = 1.0
+        diag_l = solver.l[1:] * (solver.l[1:] + 1.0)
+        K1 = solver.operator(L1, r_v) + np.diag(solver.l * (solver.l + 1.0))
+        c0 = 1.0 / np.sqrt(4.0 * np.pi)
+        c1 = (K1[1:, 0] * c0) / diag_l
+        K11 = K1[1:, 1:]
+        c2 = (K11 @ c1) / diag_l
+        c3 = (K11 @ c2) / diag_l
+        c4 = (K11 @ c3) / diag_l
+        pe2 = Pe_v * Pe_v
+        # Odd anisotropy / Pe -> shear stress / Pe; Even anisotropy -> normal stresses (proportional to Pe^2)
+        f_odd_over_pe = (c1 + pe2 * c3) @ solver.Y[1:]
+        f_even = (pe2 * (c2 + pe2 * c4)) @ solver.Y[1:]
+        dA2_odd, dA4_odd = moments(solver.e, solver.w, f_odd_over_pe)
+        dA2_even, dA4_even = moments(solver.e, solver.w, f_even)
+        E1 = 0.5 * (L1 + L1.T)
+        # Hydrodynamic stress is O(Pe) * (_ISO + Pe^2 * dA_even_over_pe2); Brownian stress is 2*F*dA2
+        A, B, C, F = stress_coefficients(r_v)
+        A2_tot_even = _ISO_A2 + dA2_even
+        A4_tot_even = _ISO_A4 + dA4_even
+        hyd_over_pe = 2.0 * (2.0 * A * np.einsum("ijkl,kl->ij", A4_tot_even, E1) + 2.0 * B * (A2_tot_even @ E1 + E1 @ A2_tot_even) + C * E1)
+        bro_over_pe = 2.0 * F * dA2_odd
+        eta_int = float(hyd_over_pe[0, 1] + bro_over_pe[0, 1])
+        eta_bro = float(bro_over_pe[0, 1])
+        # Normal stresses come from Pe * (even hydrodynamic from odd anisotropy*Pe) + Brownian even anisotropy
+        hyd_norm = 2.0 * (Pe_v * Pe_v) * (2.0 * A * np.einsum("ijkl,kl->ij", dA4_odd, E1) + 2.0 * B * (dA2_odd @ E1 + E1 @ dA2_odd))
+        bro_norm = 2.0 * F * dA2_even
+        s_norm = hyd_norm + bro_norm
+        return eta_int, float(s_norm[0, 0] - s_norm[1, 1]), float(s_norm[1, 1] - s_norm[2, 2]), eta_bro
+
     L = np.zeros((3, 3))
-    L[0, 1] = Pe
-    if Pe == 0:
-        return low_pe_viscosity(r), 0.0, 0.0, stress_coefficients(r)[3] * shape_factor(r) / 15
-    f = solver.steady(L, r)
-    A2, A4 = moments(solver.e, solver.w, f)
-    s, sb = particle_stress(0.5 * (L + L.T), A2, A4, r)
-    return s[0, 1] / Pe, s[0, 0] - s[1, 1], s[1, 1] - s[2, 2], sb[0, 1] / Pe
+    L[0, 1] = Pe_v
+    c = solver.steady_coefficients(L, r_v)
+    dA2, dA4 = moments(solver.e, solver.w, c[1:] @ solver.Y[1:])
+    s, sb = particle_stress(0.5 * (L + L.T), _ISO_A2 + dA2, _ISO_A4 + dA4, r_v)
+    # Subtract the isotropic part of A2 directly in sb so Brownian stress never suffers 1/3 - 1/3 grid roundoff
+    F = stress_coefficients(r_v)[3]
+    sb_exact = 2.0 * F * (dA2 - np.trace(dA2) / 3.0 * np.eye(3))
+    s_exact = (s - sb) + sb_exact
+    return float(s_exact[0, 1] / Pe_v), float(s_exact[0, 0] - s_exact[1, 1]), float(s_exact[1, 1] - s_exact[2, 2]), float(sb_exact[0, 1] / Pe_v)
 
 
 def low_pe_viscosity(r):
@@ -236,42 +295,87 @@ def dynamic_viscosity(omega, r, D_r=1.0):
     1 / (6 D_r).  Returns ([eta'], [eta''])."""
     from .chains import _maxwell_kernels
 
-    A, B, C, F = stress_coefficients(r)
-    lam = 1 / (6 * D_r)
-    x = np.asarray(omega, float) * lam
-    g = F * shape_factor(r) / 15
+    r_v = as_real_float(r, "r", positive=True)
+    dr_v = as_real_float(D_r, "D_r", positive=True)
+    w_arr = as_real_array(omega, "omega")
+    A, B, C, F = stress_coefficients(r_v)
+    lam = 1.0 / (6.0 * dr_v)
+    x = w_arr * lam
+    g = F * shape_factor(r_v) / 15.0
     ks, kl = _maxwell_kernels(x)
     return 4 * A / 15 + 4 * B / 3 + C + g * (1.0 - ks), g * kl
+
+
+def _extension_moments_and_anisotropy(Pe, r, n=400):
+    """Return (<e1^2>, <e1^4>, (<e1^2> - <e2^2>)) for f ~ exp(g mu^2), g = (3/4) beta Pe,
+    using an exact 9-term power series for |g| < 1e-2 and boundary-layer Gauss-Legendre quadrature for |g| > 25."""
+    Pe_v = as_real_float(Pe, "Pe")
+    r_v = as_real_float(r, "r", positive=True)
+    n_v = as_int_param(n, "n", min_value=8)
+    g = 0.75 * shape_factor(r_v) * Pe_v
+    if abs(g) < 1e-2:
+        j = np.arange(9, dtype=float)
+        fac = np.array([1.0, 1.0, 2.0, 6.0, 24.0, 120.0, 720.0, 5040.0, 40320.0])
+        gj = (g ** j) / fac
+        i0 = float(np.sum(gj / (2.0 * j + 1.0)))
+        i1 = float(np.sum(gj / (2.0 * j + 3.0)))
+        i2 = float(np.sum(gj / (2.0 * j + 5.0)))
+        # Exact cancellation-free <e1^2> - <e2^2> = (3 m2 - 1) / 2 = sum_{j>=1} (g^j/j!) * (2j) / ((2j+1)(2j+3)) / I_0
+        j1 = j[1:]
+        aniso = float(np.sum(gj[1:] * (2.0 * j1) / ((2.0 * j1 + 1.0) * (2.0 * j1 + 3.0))) / i0)
+        return i1 / i0, i2 / i0, aniso
+
+    xi, wi = np.polynomial.legendre.leggauss(n_v)
+    t01 = 0.5 * (xi + 1.0)
+    w01 = 0.5 * wi
+    if g > 25.0:
+        # Concentrate all quadrature nodes in the pole boundary layer 1 - mu = u^2 <= min(1, 45 / g)
+        u_max = min(1.0, float(np.sqrt(45.0 / g)))
+        u = u_max * t01
+        mu = 1.0 - u * u
+        # g * (mu^2 - 1) = -g * u^2 * (2 - u^2) <= 0
+        wt = w01 * (2.0 * u_max * u) * np.exp(-g * u * u * (2.0 - u * u))
+    elif g < -25.0:
+        # Concentrate all quadrature nodes in the equatorial Gaussian sheet mu <= min(1, sqrt(45 / |g|))
+        mu_max = min(1.0, float(np.sqrt(45.0 / (-g))))
+        mu = mu_max * t01
+        wt = w01 * mu_max * np.exp(g * mu * mu)
+    else:
+        mu = t01
+        eg = g * mu * mu
+        wt = w01 * np.exp(eg - float(np.max(eg)))
+    wt /= float(np.sum(wt))
+    m2 = float(np.sum(wt * mu * mu))
+    m4 = float(np.sum(wt * (mu ** 4)))
+    return m2, m4, 0.5 * (3.0 * m2 - 1.0)
 
 
 def extension_distribution_moments(Pe, r, n=400):
     """Uniaxial extension along the 1-axis with rate eps_dot = Pe D_r (Pe < 0: compression).  The flow has no
     vorticity and the steady distribution is the Boltzmann form f ~ exp(3 beta Pe e1^2 / 4).  Returns
-    (<e1^2>, <e1^4>) by Gauss-Legendre quadrature."""
-    mu, w = np.polynomial.legendre.leggauss(n)
-    g = 0.75 * shape_factor(r) * Pe * mu**2
-    f = np.exp(g - g.max()) * w
-    f /= f.sum()
-    return float(np.sum(f * mu**2)), float(np.sum(f * mu**4))
+    (<e1^2>, <e1^4>) by Gauss-Legendre quadrature (with small-Pe power series and large-|Pe| boundary-layer mapping)."""
+    m2, m4, _ = _extension_moments_and_anisotropy(Pe, r, n=n)
+    return m2, m4
 
 
 def extension_viscosity(Pe, r):
     """Intrinsic viscosity in uniaxial extension, (eta_u - 3 eta_s) / (3 eta_s phi), at Pe = eps_dot / D_r."""
-    A, B, C, F = stress_coefficients(r)
-    m2, m4 = extension_distribution_moments(Pe, r)
+    Pe_v = as_real_float(Pe, "Pe")
+    r_v = as_real_float(r, "r", positive=True)
+    if Pe_v == 0.0:
+        return low_pe_viscosity(r_v)
+    A, B, C, F = stress_coefficients(r_v)
+    m2, m4, aniso = _extension_moments_and_anisotropy(Pe_v, r_v)
     # axisymmetric moments about the 1-axis; E = Pe diag(1, -1/2, -1/2)
-    # (<eeee>:E)_11 - (<eeee>:E)_22 with <e2^2 e..> by symmetry
-    q11 = Pe * (m4 - 0.5 * (m2 - m4))                              # sum_k <e1 e1 ek ek> E_kk
-    e22 = 0.5 * (m2 - m4)                                          # <e1^2 e2^2>
-    e2222 = 3 / 8 * (1 - 2 * m2 + m4)                              # <e2^4>
-    e2233 = 1 / 8 * (1 - 2 * m2 + m4)                              # <e2^2 e3^2>
-    q22 = Pe * (e22 - 0.5 * (e2222 + e2233))
-    a11, a22 = m2, 0.5 * (1 - m2)
-    hyd = 2 * (2 * A * (q11 - q22) + 2 * B * (2 * a11 * Pe + a22 * Pe) + C * 1.5 * Pe)
-    bro = 2 * F * (a11 - a22)
-    if Pe == 0:
-        return low_pe_viscosity(r)
-    return (hyd + bro) / (3 * Pe)
+    q11 = Pe_v * (m4 - 0.5 * (m2 - m4))
+    e22 = 0.5 * (m2 - m4)
+    e2222 = 3.0 / 8.0 * (1.0 - 2.0 * m2 + m4)
+    e2233 = 1.0 / 8.0 * (1.0 - 2.0 * m2 + m4)
+    q22 = Pe_v * (e22 - 0.5 * (e2222 + e2233))
+    a11, a22 = m2, 0.5 * (1.0 - m2)
+    hyd_over_pe = 2.0 * (2.0 * A * ((q11 - q22) / Pe_v) + 2.0 * B * (2.0 * a11 + a22) + 1.5 * C)
+    bro_over_pe = 2.0 * F * (aniso / Pe_v)
+    return float((hyd_over_pe + bro_over_pe) / 3.0)
 
 
 def aligned_limits_extension(r):

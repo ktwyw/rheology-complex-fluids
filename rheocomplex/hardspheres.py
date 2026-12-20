@@ -4,6 +4,8 @@ Brownian dynamics simulation of hard spheres in shear without hydrodynamic inter
 
 import numpy as np
 
+from ._validation import as_real_array, as_real_float
+
 __all__ = ["PHI_MAX_LOW", "PHI_MAX_HIGH", "krieger_dougherty", "kd_quadratic_coefficient", "batchelor",
            "phi_from_viscosity", "reduced_stress", "viscosity_at_stress", "viscosity_at_rate", "carnahan_starling",
            "contact_value", "brownian_viscosity_no_hi", "brownian_dynamics", "fit_krieger_dougherty"]
@@ -33,10 +35,14 @@ def batchelor(phi):
 
 def phi_from_viscosity(eta_r, phi_max=PHI_MAX_LOW, intrinsic=2.5):
     """Volume fraction that gives the relative viscosity eta_r in the Krieger-Dougherty relation."""
-    eta_r = np.asarray(eta_r, float)
-    if np.any(eta_r < 1):
+    eta_in = eta_r
+    eta_arr = as_real_array(eta_r, "eta_r")
+    pm_v = as_real_float(phi_max, "phi_max", positive=True)
+    intr_v = as_real_float(intrinsic, "intrinsic", positive=True)
+    if np.any(eta_arr < 1.0):
         raise ValueError("the relative viscosity must be at least 1")
-    return phi_max * (1 - eta_r ** (-1 / (intrinsic * phi_max)))
+    out = pm_v * (-np.expm1(-np.log(eta_arr) / (intr_v * pm_v)))
+    return float(out) if np.ndim(eta_in) == 0 else out
 
 
 def reduced_stress(sigma, a, T=298.15):

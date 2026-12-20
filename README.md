@@ -34,7 +34,7 @@ Or browse all 32 executed notebooks directly on the [live Jupyter Book site](htt
 
 ## Status
 
-Complete (release `1.1.1`): all 16 chapter notebooks and 16 worked-solution notebooks (64 exercises) are executed in fresh kernels at 180 DPI and verified against independent analytical, boundary-element Stokes (MFS), finite-difference, finite-volume, Brownian dynamics, and Monte Carlo checks.
+Complete (release `1.2.0`): all 16 chapter notebooks and 16 worked-solution notebooks (64 exercises) are executed in fresh kernels at 180 DPI and verified against independent analytical, boundary-element Stokes (MFS), finite-difference, finite-volume, Brownian dynamics, and Monte Carlo checks.
 
 ## What the checks show
 
@@ -232,7 +232,7 @@ print(f"eta_r = {eta_r:.3f} | t_0.1 = {t_settle / 3600:.1f} h | mu(0.5 tau_d) = 
 | [06. Forces between particles](notebooks/part2_concentrated_suspensions/06_forces.ipynb) | Hamaker sphere attraction, Debye length, nonlinear Poisson–Boltzmann plates, Derjaguin DLVO potential, Fuchs stability ratio, CCC, steric layers | 6D numerical integration over spheres, Newton FD Poisson–Boltzmann solver, asymptotic limits, root search |
 | [07. Brownian hard spheres](notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb) | Krieger–Dougherty relation, low- and high-shear plateaus, reduced-stress flow curve, Carnahan–Starling EOS, periodic hard-sphere Brownian dynamics | RK4 integration of differential viscosity law, exact $\phi^2$ limit, Carnahan–Starling pressure, noisy parameter fit |
 | [08. Size distribution and maximum packing](notebooks/part2_concentrated_suspensions/08_packing.ipynb) | Furnas ideal binary/multimodal packing, 3D random close-packing contraction simulation, bimodal Krieger–Dougherty vs Farris viscosity, aligned fibres | experimental RCP fraction & coordination number, contraction-rate & finite-size tests, Farris two-stage comparison |
-| [09. Stable colloidal suspensions](notebooks/part2_concentrated_suspensions/09_colloids.ipynb) | thermal closest approach & Barker–Henderson effective diameter, second electroviscous $\phi^2$ term, salt-dependent arrest, shear thinning, $G'_\infty$ | exact root vs two-step iteration, Barker–Henderson quadrature, full PB comparison, 20 000-orientation lattice shear sum |
+| [09. Stable colloidal suspensions](notebooks/part2_concentrated_suspensions/09_colloids.ipynb) | thermal closest approach & Barker–Henderson effective diameter, second electroviscous $\phi^2$ term, salt-dependent arrest, shear thinning, ${G'}_\infty$ | exact root vs two-step iteration, Barker–Henderson quadrature, full PB comparison, 20 000-orientation lattice shear sum |
 | [10. Flocculated suspensions](notebooks/part2_concentrated_suspensions/10_flocs.ipynb) | particle–cluster & cluster–cluster lattice aggregation, fractal dimension, gelation overlap, strong/weak-link exponents, thixotropic structure kinetics | published fractal dimensions across runs, simulated gel correlation lengths, numerical bond-chain equilibrium, exact step ODE |
 
 **Part III — Polymeric Liquids**
@@ -262,7 +262,7 @@ All 16 chapter modules depend on **NumPy alone** (verified in CI by an isolated 
 | `rheocomplex.forces` | 6 | Debye length, Hamaker two-sphere attraction, nonlinear Poisson–Boltzmann midplane potential & disjoining pressure, Derjaguin sphere integral, analytical PB limits, DLVO barrier, Fuchs stability ratio, CCC, steric mixing potential |
 | `rheocomplex.hardspheres` | 7 | Krieger–Dougherty relation & inverse, quadratic pair coefficients, stress- and rate-controlled flow curves, Carnahan–Starling EOS & contact value, periodic hard-sphere Brownian dynamics with collision stress, $\phi_{\max}$ fitting |
 | `rheocomplex.packing` | 8 | Furnas ideal binary & multimodal packing, 3D random close-packing contraction simulator & contact numbers, bimodal Krieger–Dougherty and Farris viscosity models, aligned-fibre extensional viscosity |
-| `rheocomplex.colloids` | 9 | screened Coulomb potential, thermal closest approach & two-step iteration, Barker–Henderson effective diameter, effective volume fractions, Russel $\phi^2$ electroviscous coefficient, rate-dependent closest approach, lattice $G'_\infty$ |
+| `rheocomplex.colloids` | 9 | screened Coulomb potential, thermal closest approach & two-step iteration, Barker–Henderson effective diameter, effective volume fractions, Russel $\phi^2$ electroviscous coefficient, rate-dependent closest approach, lattice ${G'}_\infty$ |
 | `rheocomplex.flocs` | 10 | 3D particle–cluster and cluster–cluster lattice aggregation, radius-of-gyration & growth fractal dimensions, pair correlation & gel correlation length, strong/weak-link scaling exponents, bond-chain bending stiffness, thixotropic structure-kinetics ODE |
 | `rheocomplex.coils` | 11 | freely jointed & fixed-valence-angle chain sampling and exact moments, exact cubic-lattice SAW enumeration & pivot Monte Carlo, Flory expansion factor, Flory–Fox, Huggins & Martin equations, overlap concentration & semidilute blob scaling |
 | `rheocomplex.chains` | 12 | Hookean dumbbell conformation ODE, closed steady/start-up shear & extension material functions, ensemble Brownian dynamics, Rouse & preaveraged Zimm normal modes, dynamic moduli, Zimm–Flory constant $\Phi$ |
@@ -324,7 +324,7 @@ Corrections, additional textbook checks, and suggestions are welcome through the
 ## Author
 
 Yanwei Wang · Department of Chemical and Materials Engineering, School of Engineering, Nazarbayev University, Astana, Kazakhstan  
-[yanwei.wang@nu.edu.kz](mailto:yanwei.wang@nu.edu.kz) · [NU Research Portal](https://research.nu.edu.kz/en/persons/yanwei-wang/) · ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833) · GitHub [@ktwyw](https://github.com/ktwyw)
+[wangyanwei@gmail.com](mailto:wangyanwei@gmail.com) · [NU Research Portal](https://research.nu.edu.kz/en/persons/yanwei-wang/) · ORCID [0000-0002-8488-9833](https://orcid.org/0000-0002-8488-9833) · GitHub [@ktwyw](https://github.com/ktwyw)
 
 ## Citing
 
@@ -334,7 +334,7 @@ If you use this book or `rheocomplex` in teaching or research, please cite it us
 @software{wang2026rheocomplex,
   author  = {Wang, Yanwei},
   title   = {Rheology of Complex Fluids by Computing},
-  version = {1.1.1},
+  version = {1.2.0},
   year    = {2026},
   url     = {https://github.com/ktwyw/rheology-complex-fluids}
 }

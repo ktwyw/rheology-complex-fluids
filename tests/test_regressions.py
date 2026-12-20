@@ -29,7 +29,7 @@ from rheocomplex import temperature as tp
 
 
 def test_package_lazy_submodules_and_exports():
-    assert rheocomplex.__version__ == "1.1.1"
+    assert rheocomplex.__version__ == "1.2.0"
     assert rheocomplex.plotting is pl
     assert rheocomplex.reference is ref
     with pytest.raises(AttributeError):
@@ -415,3 +415,47 @@ def test_v1_1_1_second_pass_asymptotics_and_isolation():
     assert pts_s.shape == (72, 3) and np.allclose((pts_s[:, 0] ** 2 + pts_s[:, 1] ** 2) + (pts_s[:, 2] / 2.0) ** 2, 1.0)
     G_st = ref.stokeslet(np.array([[1.0, 0.0, 0.0]]), np.array([[0.0, 0.0, 0.0]]), eta=1.0)
     assert G_st.shape == (1, 1, 3, 3) and G_st[0, 0, 0, 0] == pytest.approx(2.0 / (8.0 * np.pi))
+
+
+def test_v1_2_0_spheroid_flory_reptation_forces_and_validation():
+    """Third-pass v1.2.0 regressions covering small/large Pe spheroids, scale-safe Flory, short-time reptation, and validation."""
+    # C-C1 & C-H1: spheroid_stress extension_viscosity and shear_functions across |Pe| from 1e-16 to 1e8
+    eta0_r5 = ss.low_pe_viscosity(5.0)
+    for pe_tiny in (1e-8, 1e-12, 1e-16, -1e-12):
+        assert ss.extension_viscosity(pe_tiny, 5.0) == pytest.approx(eta0_r5, rel=1e-9)
+        eta_s, n1_s, n2_s, _ = ss.shear_functions(pe_tiny, 5.0)
+        assert eta_s == pytest.approx(eta0_r5, rel=1e-9)
+        assert n1_s > 0.0 and n2_s < 0.0
+    lim_plus, lim_minus = ss.aligned_limits_extension(10.0)
+    assert ss.extension_viscosity(1e7, 10.0) == pytest.approx(lim_plus, rel=1e-4)
+    assert ss.extension_viscosity(-1e7, 10.0) == pytest.approx(lim_minus, rel=1e-4)
+
+    # C-C2: coils.flory_expansion & flory_local_exponent across z in [1e-16, 1e300]
+    assert co.flory_expansion(1e-16) - 1.0 == pytest.approx(0.5e-16, rel=1e-12)
+    assert co.flory_local_exponent(1e-16) == pytest.approx(0.25e-16, rel=1e-12)
+    assert co.flory_expansion(1e250) == pytest.approx(1e50, rel=1e-12)
+    assert co.flory_local_exponent(1e250) == pytest.approx(0.1, rel=1e-12)
+
+    # C-H2..C-M4: chains.shear_startup, forces.pb_sphere_integral, reptation.tube_survival, einstein_error, phi_from_viscosity, drops, star_viscosity
+    s12, n1 = ch.shear_startup(1e-9, 2.0, lam=1.0)
+    assert s12 == pytest.approx(2e-9, rel=1e-12)
+    assert n1 == pytest.approx(4.0e-18, rel=1e-12)
+    assert fo.pb_pressure(1e-6, 10.0) > 0.0
+    assert float(fo.pb_sphere_integral(1e-5, 5.0)) > 0.0
+    s_short = 1e-10
+    assert float(rp.tube_survival(s_short, 1.0)[0]) == pytest.approx(1.0 - 4.0 * np.sqrt(s_short) / (np.pi ** 1.5), rel=1e-14)
+    assert ein.einstein_error(1e-10, k2=6.2) == pytest.approx(6.2e-20, rel=1e-12)
+    assert hs.phi_from_viscosity(1.0 + 1e-15) == pytest.approx(1e-15 / 2.5, rel=1e-12)
+    s11_hi, s12_hi = dr.steady_shape_shear(1e200, 1.0)
+    assert np.isfinite(s11_hi) and s11_hi == pytest.approx(0.5, rel=1e-12)
+    assert s12_hi == pytest.approx(0.5 / (1e200 * dr.relaxation_factor(1.0)), rel=1e-12)
+    eta_star, j_star, _ = bl.star_viscosity(100.0, dilution=False)
+    assert np.isfinite(eta_star) and np.isfinite(j_star) and j_star > 0.0
+    with pytest.raises(ValueError):
+        bl.first_passage_time([1.0], Z_a=500.0, dilution=False)
+    with pytest.raises(TypeError):
+        ss.resistance_functions(True)
+    with pytest.raises(ValueError):
+        fo.kappa(1e-3, T=-10.0)
+    with pytest.raises(ValueError):
+        tp.arrhenius_shift(-300.0, 373.0, 5e4)

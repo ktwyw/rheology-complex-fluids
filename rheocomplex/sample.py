@@ -9,6 +9,7 @@ polystyrene; they are the melt of Chapters 13 to 15.  NumPy only.
 """
 import numpy as np
 
+from ._validation import as_int_param, as_real_array, as_real_float
 from .blends import double_reptation_spectrum
 from .reptation import fluctuation_factor
 from .temperature import vertical_shift, wlf_shift
@@ -39,21 +40,29 @@ def chain_time(M, M_e=17.0, tau_e=3.0e-4):
     (pi^2/4) Z^3 tau_e (1 - 1.47/Z^(1/2))^3 (Chapter 13, reptation with fluctuations); it is not allowed to
     fall below the Rouse value (pi^2/12) Z tau_e, which takes over near four entanglements (an assumed,
     simple crossover)."""
-    Z = np.atleast_1d(np.asarray(M, float)) / M_e
-    rouse = np.pi**2 / 12 * Z * tau_e
+    M_arr = np.atleast_1d(as_real_array(M, "M", positive=True, allow_empty=False))
+    me_v = as_real_float(M_e, "M_e", positive=True)
+    taue_v = as_real_float(tau_e, "tau_e", positive=True)
+    Z = M_arr / me_v
+    rouse = np.pi**2 / 12 * Z * taue_v
     f = np.zeros_like(Z)
     ok = Z > 2.5
     f[ok] = fluctuation_factor(Z[ok]) ** 1.5
-    return np.maximum(np.pi**2 / 4 * Z**3 * tau_e * f, rouse)
+    return np.maximum(np.pi**2 / 4 * Z**3 * taue_v * f, rouse)
 
 
 def melt_spectrum(M, w, M_e=17.0, G_N=2.15e5, tau_e=3.0e-4, strand_modes=40):
     """Relaxation spectrum (moduli in Pa, times in s) of a linear melt with weight fractions w of the molar
     masses M: double reptation with the times of chain_time, and strand_modes Rouse modes of the strands
     between entanglements, each of modulus G_N with the times tau_e/(2 q^2)."""
-    g, t = double_reptation_spectrum(w, chain_time(M, M_e, tau_e))
-    q = np.arange(1, strand_modes + 1.0)
-    return np.concatenate([G_N * g, G_N * np.ones_like(q)]), np.concatenate([t, tau_e / (2 * q**2)])
+    gn_v = as_real_float(G_N, "G_N", positive=True)
+    taue_v = as_real_float(tau_e, "tau_e", positive=True)
+    sm_v = as_int_param(strand_modes, "strand_modes", min_value=0)
+    g, t = double_reptation_spectrum(w, chain_time(M, M_e, taue_v))
+    if sm_v == 0:
+        return gn_v * g, t
+    q = np.arange(1, sm_v + 1.0)
+    return np.concatenate([gn_v * g, gn_v * np.ones_like(q)]), np.concatenate([t, taue_v / (2 * q**2)])
 
 
 def shift_spectrum(g, t, T, T_ref=453.15, C1=5.263, C2=130.15, expansion=6.0e-4):
@@ -68,10 +77,12 @@ def moduli(omega, g, t):
     """(G', G'') in the units of g at the angular frequencies omega."""
     from .chains import _maxwell_kernels
 
-    x = np.atleast_1d(np.asarray(omega, float))[:, None] * np.asarray(t, float)[None, :]
-    g = np.asarray(g, float)[None, :]
+    w_arr = np.atleast_1d(np.asarray(omega, dtype=float))
+    g_arr = np.asarray(g, dtype=float)
+    t_arr = np.asarray(t, dtype=float)
+    x = w_arr[:, None] * t_arr[None, :]
     ks, kl = _maxwell_kernels(x)
-    return (g * ks).sum(axis=1), (g * kl).sum(axis=1)
+    return ks @ g_arr, kl @ g_arr
 
 
 def zero_shear_viscosity(g, t):
@@ -119,8 +130,14 @@ def crossover(g, t, lo=1e-6, hi=1e6, points=2401):
 
 def viscosity_average(M, w, a):
     """Viscosity-average molar mass (sum of w_i M_i^a)^(1/a) for the Mark-Houwink exponent a."""
-    M, w = np.asarray(M, float), np.asarray(w, float)
-    return float((np.sum(w * M**a) / np.sum(w)) ** (1 / a))
+    M_arr = as_real_array(M, "M", positive=True, allow_empty=False)
+    w_arr = as_real_array(w, "w", non_negative=True, allow_empty=False)
+    a_v = as_real_float(a, "a")
+    if a_v == 0.0:
+        raise ValueError("exponent a must be non-zero")
+    if M_arr.shape != w_arr.shape or float(np.sum(w_arr)) <= 0.0:
+        raise ValueError("need matching M > 0 and non-negative weights w with positive sum")
+    return float((np.sum(w_arr * M_arr**a_v) / np.sum(w_arr)) ** (1.0 / a_v))
 
 
 def _stress_at(rate, viscosity_of_rate):
@@ -165,26 +182,69 @@ def capillary_flow_rate(wall_stress, radius, viscosity_of_rate, points=1000, rat
 
 def capillary_pressure_drop(Q, radius, length, viscosity_of_rate, points=1000, rate_min=1e-6):
     """Pressure drop (Pa) over a capillary of the given radius and length (m) at the flow rate Q (m^3/s), without
-    entrance loss, by bisection on the wall shear rate.  Returns (pressure drop, wall shear rate, apparent
-    wall shear rate 4Q/(pi R^3))."""
+    entrance loss, by bracketed secant/bisection on the wall shear rate.  Returns (pressure drop, wall shear rate,
+    apparent wall shear rate 4Q/(pi R^3))."""
     if Q <= 0 or radius <= 0 or length <= 0 or rate_min <= 0:
         raise ValueError("Q, radius, length and rate_min must be positive")
     apparent = 4 * Q / (np.pi * radius**3)
     lo, hi = max(apparent / 10, 1e-100), max(apparent * 1e3, 1e-24)
-    while _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q and lo > 1e-100:
+    q_lo = _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0]
+    while q_lo > Q and lo > 1e-100:
+        hi = lo
         lo *= 1e-3
-    if _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0] > Q:
+        q_lo = _capillary_at_wall_rate(lo, radius, viscosity_of_rate, points, rate_min)[0]
+    if q_lo > Q:
         raise ValueError("the flow rate Q is smaller than the flow rate at wall shear rate 1e-100 1/s")
-    while _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q and hi < 1e12:
+    q_hi = _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0]
+    while q_hi < Q and hi < 1e12:
+        lo, q_lo = hi, q_hi
         hi = min(hi * 1e3, 1e12)
-    if _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0] < Q:
+        q_hi = _capillary_at_wall_rate(hi, radius, viscosity_of_rate, points, rate_min)[0]
+    if q_hi < Q:
         raise ValueError("the flow rate Q is not reached below a wall shear rate of 1e12 1/s")
-    for _ in range(60):
-        mid = np.sqrt(lo * hi)
-        if _capillary_at_wall_rate(mid, radius, viscosity_of_rate, points, rate_min)[0] < Q:
-            lo = mid
+
+    # Fast single-pass cumulative WR pre-scan narrows [lo, hi] to ~5% before exact quadrature refinement
+    r_scan = np.geomspace(min(rate_min, lo * 1e-6), hi, 256)
+    eta_scan = np.broadcast_to(np.asarray(viscosity_of_rate(r_scan), dtype=float), r_scan.shape)
+    tau_scan = eta_scan * r_scan
+    if np.all(np.diff(tau_scan) > 0):
+        f_scan = (tau_scan ** 2) * r_scan
+        cum = f_scan[0] * tau_scan[0] / 4.0 + np.concatenate([[0.0], np.cumsum(0.5 * (f_scan[1:] + f_scan[:-1]) * np.diff(tau_scan))])
+        q_scan = (np.pi * (radius ** 3) / (tau_scan ** 3)) * cum
+        mask = r_scan >= lo
+        idx_scan = np.nonzero(mask)[0]
+        if idx_scan.size >= 2:
+            pos = int(np.searchsorted(q_scan[idx_scan], Q))
+            if 0 < pos < idx_scan.size:
+                cand_lo = float(r_scan[idx_scan[max(pos - 2, 0)]])
+                cand_hi = float(r_scan[idx_scan[min(pos + 1, idx_scan.size - 1)]])
+                qc_lo = _capillary_at_wall_rate(cand_lo, radius, viscosity_of_rate, points, rate_min)[0]
+                qc_hi = _capillary_at_wall_rate(cand_hi, radius, viscosity_of_rate, points, rate_min)[0]
+                if qc_lo <= Q <= qc_hi:
+                    lo, hi, q_lo, q_hi = cand_lo, cand_hi, qc_lo, qc_hi
+
+    # Safeguarded log-secant / bisection hybrid converges to machine precision in ~6 evaluations
+    log_lo, log_hi = float(np.log(lo)), float(np.log(hi))
+    f_lo, f_hi = float(np.log(q_lo / Q)), float(np.log(q_hi / Q))
+    for _ in range(40):
+        if log_hi - log_lo <= 1e-13 * (1.0 + abs(log_lo)):
+            break
+        if f_hi != f_lo:
+            log_sec = log_lo - f_lo * (log_hi - log_lo) / (f_hi - f_lo)
+            margin = 0.05 * (log_hi - log_lo)
+            log_mid = log_sec if (log_lo + margin < log_sec < log_hi - margin) else 0.5 * (log_lo + log_hi)
         else:
-            hi = mid
-    rate_w = np.sqrt(lo * hi)
+            log_mid = 0.5 * (log_lo + log_hi)
+        mid = float(np.exp(log_mid))
+        q_mid = _capillary_at_wall_rate(mid, radius, viscosity_of_rate, points, rate_min)[0]
+        f_mid = float(np.log(q_mid / Q))
+        if abs(f_mid) <= 1e-14:
+            log_lo = log_hi = log_mid
+            break
+        if f_mid < 0.0:
+            log_lo, f_lo = log_mid, f_mid
+        else:
+            log_hi, f_hi = log_mid, f_mid
+    rate_w = float(np.exp(0.5 * (log_lo + log_hi)))
     tau_w = _capillary_at_wall_rate(rate_w, radius, viscosity_of_rate, points, rate_min)[1]
     return float(2 * length * tau_w / radius), float(rate_w), float(apparent)

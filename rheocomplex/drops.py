@@ -5,6 +5,7 @@ NumPy only.  The shape is r = a (1 + n.S.n) with a symmetric traceless tensor S.
 
 import numpy as np
 
+from ._validation import as_real_array, as_real_float
 from .einstein import _check_traceless_symmetric
 
 __all__ = [
@@ -35,8 +36,8 @@ __all__ = [
 
 
 def _check_p(p):
-    if np.any(np.asarray(p) < 0):
-        raise ValueError("the viscosity ratio must not be negative")
+    p_arr = as_real_array(p, "p", non_negative=True)
+    return p_arr
 
 
 def taylor_coefficient(p):
@@ -54,9 +55,10 @@ def high_frequency_coefficient(p):
 
 def drop_time(a, eta_s, Gamma):
     """lambda_d = a eta_s / Gamma."""
-    if a <= 0 or eta_s <= 0 or Gamma <= 0:
-        raise ValueError("a, eta_s and Gamma must be positive")
-    return a * eta_s / Gamma
+    a_v = as_real_float(a, "a", positive=True)
+    eta_v = as_real_float(eta_s, "eta_s", positive=True)
+    gam_v = as_real_float(Gamma, "Gamma", positive=True)
+    return a_v * eta_v / gam_v
 
 
 def capillary_number(rate, a, eta_s, Gamma):
@@ -159,9 +161,16 @@ def limiting_deformation(p):
 def steady_shape_shear(Ca, p):
     """Steady shape tensor in simple shear u1 = gamma_dot x2 from the small-deformation theory with rotation.
     Returns (S11, S12) with S22 = -S11, S33 = 0; x = gamma_dot tau = Ca relaxation_factor(p)."""
-    x = np.asarray(Ca, float) * relaxation_factor(p)
+    from .chains import _maxwell_kernels
+
+    ca_arr = as_real_array(Ca, "Ca")
+    x = ca_arr * relaxation_factor(p)
     c1 = strain_coupling(p)
-    return 0.5 * c1 * x**2 / (1 + x**2), 0.5 * c1 * x / (1 + x**2)
+    ks, kl = _maxwell_kernels(x)
+    s11, s12 = 0.5 * c1 * ks, 0.5 * c1 * kl
+    if np.ndim(Ca) == 0 and np.ndim(p) == 0:
+        return float(s11), float(s12)
+    return s11, s12
 
 
 def deformation_and_angle(S):
@@ -186,9 +195,10 @@ def cox_deformation(Ca, p):
 
 def shape_rate(S, L, p, lam_d):
     """dS/dt = W.S - S.W + c1 E - S / tau, with tau = lam_d relaxation_factor(p)."""
+    lam_v = as_real_float(lam_d, "lam_d", positive=True)
     L = np.asarray(L, float)
     E, W = 0.5 * (L + L.T), 0.5 * (L - L.T)
-    return W @ S - S @ W + strain_coupling(p) * E - S / (lam_d * relaxation_factor(p))
+    return W @ S - S @ W + strain_coupling(p) * E - S / (lam_v * relaxation_factor(p))
 
 
 def evolve_shape(S0, L_of_t, p, lam_d, t):
@@ -209,7 +219,10 @@ def evolve_shape(S0, L_of_t, p, lam_d, t):
 def particle_stress(E, S, p, eta_s=1.0, Gamma=1.0, a=1.0):
     """Particle stress per unit volume fraction, to first order in the deformation:
     2 eta_s [5 (p - 1)/(2p + 3)] E + [8/(2p + 3)] (Gamma / a) S."""
-    return 2 * eta_s * high_frequency_coefficient(p) * np.asarray(E, float) + tension_coefficient(p) * Gamma / a * np.asarray(S, float)
+    eta_v = as_real_float(eta_s, "eta_s", positive=True)
+    gam_v = as_real_float(Gamma, "Gamma", positive=True)
+    a_v = as_real_float(a, "a", positive=True)
+    return 2 * eta_v * high_frequency_coefficient(p) * np.asarray(E, float) + tension_coefficient(p) * gam_v / a_v * np.asarray(S, float)
 
 
 def psi1_coefficient(p):
@@ -225,7 +238,9 @@ def dynamic_viscosity(omega, p, lam_d):
     relaxation time tau).  Returns ([eta'], [eta''])."""
     from .chains import _maxwell_kernels
 
-    x = np.asarray(omega, float) * lam_d * relaxation_factor(p)
+    lam_v = as_real_float(lam_d, "lam_d", positive=True)
+    w_arr = as_real_array(omega, "omega")
+    x = w_arr * lam_v * relaxation_factor(p)
     hi, lo = high_frequency_coefficient(p), taylor_coefficient(p)
     ks, kl = _maxwell_kernels(x)
     return hi + (lo - hi) * (1.0 - ks), (lo - hi) * kl

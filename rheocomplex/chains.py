@@ -8,6 +8,8 @@ of n k T (n chains per volume).  The conformation tensor is c = H <RR> / (k T), 
 
 import numpy as np
 
+from ._validation import as_int_param, as_real_array, as_real_float
+
 __all__ = ["K_BOLTZMANN", "R_GAS", "PHI_ZIMM", "spring_constant", "dumbbell_time", "shear", "extension",
            "conformation_rate", "evolve_conformation", "steady_shear_conformation", "steady_extension_conformation",
            "shear_startup", "extension_startup", "extension_viscosity", "polymer_stress", "brownian_dumbbells",
@@ -23,12 +25,18 @@ PHI_ZIMM = 2.84e23              # 1/mol, non-draining limit with pre-averaged in
 
 def spring_constant(r2_mean, T=298.15):
     """Spring constant of the Gaussian chain, H = 3 k T / <r^2> (N/m for <r^2> in m^2)."""
-    return 3 * K_BOLTZMANN * T / r2_mean
+    r2_v = as_real_array(r2_mean, "r2_mean", positive=True)
+    T_v = as_real_float(T, "T", positive=True)
+    out = 3.0 * K_BOLTZMANN * T_v / r2_v
+    return float(out) if np.ndim(r2_mean) == 0 else out
 
 
 def dumbbell_time(zeta, H):
     """Relaxation time of the Hookean dumbbell, zeta / (4 H)."""
-    return zeta / (4 * H)
+    z_v = as_real_array(zeta, "zeta", positive=True)
+    h_v = as_real_array(H, "H", positive=True)
+    out = z_v / (4.0 * h_v)
+    return float(out) if (np.ndim(zeta) == 0 and np.ndim(H) == 0) else out
 
 
 def shear(rate):
@@ -83,29 +91,54 @@ def steady_extension_conformation(wi):
     return np.diag([1 / (1 - 2 * wi), 1 / (1 + wi), 1 / (1 + wi)])
 
 
+def _phi2_decay(s):
+    """Cancellation-free ``1 - exp(-s) * (1 + s)`` for ``s >= 0``."""
+    s = np.asarray(s, dtype=float)
+    small = s < 1e-2
+    ss = np.where(small, s, 0.0)
+    series = (ss * ss) * (0.5 - ss * (1.0 / 3.0 - ss * (1.0 / 8.0 - ss * (1.0 / 30.0 - ss / 144.0))))
+    safe_s = np.where(small, 1.0, s)
+    exact = 1.0 - np.exp(-safe_s) * (1.0 + safe_s)
+    return np.where(small, series, exact)
+
+
 def shear_startup(t, wi, lam=1.0):
     """Start-up of steady shear from rest: returns (shear stress, first normal stress difference) over n k T:
     wi (1 - e^(-t/lam)) and 2 wi^2 [1 - e^(-t/lam) (1 + t/lam)]."""
-    s = np.asarray(t, float) / lam
-    return wi * (1 - np.exp(-s)), 2 * wi**2 * (1 - np.exp(-s) * (1 + s))
+    lam_v = as_real_float(lam, "lam", positive=True)
+    t_arr = as_real_array(t, "t", non_negative=True)
+    wi_arr = as_real_array(wi, "wi")
+    scalar = np.ndim(t) == 0 and np.ndim(wi) == 0
+    s = t_arr / lam_v
+    tau12 = wi_arr * (-np.expm1(-s))
+    n1 = 2.0 * (wi_arr ** 2) * _phi2_decay(s)
+    if scalar:
+        return float(tau12), float(n1)
+    return tau12, n1
 
 
 def _phi1(z):
-    """Cancellation-free evaluation of (1 - exp(-z)) / z."""
-    z = np.asarray(z, float)
-    small = np.abs(z) < 1e-6
-    z_safe = np.where(small, 1.0, z)
-    series = 1.0 - 0.5 * z + z**2 / 6.0 - z**3 / 24.0
-    return np.where(small, series, -np.expm1(-z_safe) / z_safe)
+    """Cancellation- and overflow-free evaluation of ``(1 - exp(-z)) / z``."""
+    z = np.asarray(z, dtype=float)
+    small = np.abs(z) < 1e-4
+    zs = np.where(small, z, 0.0)
+    series = 1.0 - zs * (0.5 - zs * (1.0 / 6.0 - zs * (1.0 / 24.0 - zs / 120.0)))
+    neg_huge = z < -700.0
+    z_safe = np.where(small | neg_huge, 1.0, z)
+    reg = -np.expm1(-z_safe) / z_safe
+    with np.errstate(over="ignore"):
+        huge_val = np.where(neg_huge, np.exp(np.where(neg_huge, -z, 0.0)) / np.where(neg_huge, -z, 1.0), 0.0)
+    return np.where(small, series, np.where(neg_huge, huge_val, reg))
 
 
 def extension_startup(t, wi, lam=1.0):
     """Start-up of uniaxial extension from rest: (c11, c22) at the time t; valid for any wi (c11 grows without
     bound for wi >= 1/2 and c22 for wi <= -1)."""
-    if lam <= 0:
-        raise ValueError("lam must be positive")
+    lam_v = as_real_float(lam, "lam", positive=True)
+    t_arr = as_real_array(t, "t", non_negative=True)
+    wi_arr_in = as_real_array(wi, "wi")
     scalar = np.ndim(t) == 0 and np.ndim(wi) == 0
-    s, wi_arr = np.broadcast_arrays(np.asarray(t, float) / lam, np.asarray(wi, float))
+    s, wi_arr = np.broadcast_arrays(t_arr / lam_v, wi_arr_in)
     c11 = 1.0 + 2.0 * wi_arr * s * _phi1((1.0 - 2.0 * wi_arr) * s)
     c22 = 1.0 - wi_arr * s * _phi1((1.0 + wi_arr) * s)
     if scalar:
@@ -149,14 +182,16 @@ def _difference(N):
 
 def rouse_matrix(N):
     """Connectivity matrix of a chain of N beads joined by N - 1 springs (N by N, tridiagonal)."""
-    d = _difference(N)
+    N_v = as_int_param(N, "N", min_value=2)
+    d = _difference(N_v)
     return d.T @ d
 
 
 def rouse_eigenvalues(N):
     """The N - 1 non-zero eigenvalues of the Rouse matrix: 4 sin^2(i pi / (2 N)), i = 1 ... N - 1."""
-    i = np.arange(1, N)
-    return 4 * np.sin(i * np.pi / (2 * N)) ** 2
+    N_v = as_int_param(N, "N", min_value=2)
+    i = np.arange(1, N_v)
+    return 4 * np.sin(i * np.pi / (2 * N_v)) ** 2
 
 
 def zimm_eigenvalues(N, h_star=0.25):
@@ -164,29 +199,39 @@ def zimm_eigenvalues(N, h_star=0.25):
     in increasing order.  The mobility matrix is 1 on the diagonal and h* (2/|i - j|)^(1/2) elsewhere, with the
     hydrodynamic interaction parameter h* = zeta / (eta_s b (12 pi^3)^(1/2)), b the root-mean-square spring
     length.  h* = 0 gives the Rouse chain."""
-    if not 0 <= h_star < 0.5:
+    N_v = as_int_param(N, "N", min_value=2)
+    hs_v = as_real_float(h_star, "h_star")
+    if not 0.0 <= hs_v < 0.5:
         raise ValueError("h* must lie in [0, 0.5)")
-    idx = np.arange(N)
+    idx = np.arange(N_v)
     dist = np.abs(idx[:, None] - idx[None, :]).astype(float)
-    mob = np.where(dist > 0, h_star * np.sqrt(2 / np.maximum(dist, 1)), 1.0)
-    d = _difference(N)
+    mob = np.where(dist > 0, hs_v * np.sqrt(2 / np.maximum(dist, 1)), 1.0)
+    d = _difference(N_v)
     return np.linalg.eigvalsh(d @ mob @ d.T)
 
 
 def relaxation_times(eigenvalues, lam=1.0):
     """Relaxation times of the modes, 2 lam / a_i, with lam = zeta / (4 H) the time of the dumbbell made of
     one spring (for two beads a_1 = 2 and the time is lam)."""
-    return 2 * lam / np.asarray(eigenvalues, float)
+    lam_v = as_real_float(lam, "lam", positive=True)
+    eig_arr = as_real_array(eigenvalues, "eigenvalues", positive=True, allow_empty=False)
+    return 2.0 * lam_v / eig_arr
 
 
 def relaxation_modulus(t, times):
     """G(t) over n k T: the sum of exp(-t / lam_i)."""
-    t = np.atleast_1d(np.asarray(t, float))
-    return np.exp(-t[:, None] / np.asarray(times)[None, :]).sum(axis=1)
+    t_arr = np.atleast_1d(as_real_array(t, "t", non_negative=True))
+    times_arr = as_real_array(times, "times", positive=True, allow_empty=False)
+    return np.exp(-t_arr[:, None] / times_arr[None, :]).sum(axis=1)
 
 
 def _maxwell_kernels(x):
     """Overflow-safe (x^2 / (1 + x^2), x / (1 + x^2)) for arbitrary float64 x."""
+    x = np.asarray(x, dtype=float)
+    if x.size == 0 or float(np.max(np.abs(x))) <= 1e150:
+        x2 = x * x
+        inv_den = 1.0 / (1.0 + x2)
+        return x2 * inv_den, x * inv_den
     big = np.abs(x) > 1.0
     x_small = np.where(big, 0.0, x)
     inv = np.where(big, 1.0 / np.where(big, x, 1.0), 0.0)

@@ -6,6 +6,8 @@ NumPy only."""
 
 import numpy as np
 
+from ._validation import as_int_param, as_real_array, as_real_float
+
 __all__ = ["R_GAS", "plateau_modulus", "entanglement_molar_mass", "tube_survival", "disengagement_time",
            "rouse_time", "relaxation_modulus", "dynamic_moduli", "zero_shear_viscosity", "steady_compliance",
            "fluctuation_factor", "viscosity_exponent", "survival_by_walkers", "repton_chains", "sphere_points",
@@ -18,23 +20,37 @@ R_GAS = 8.314462618             # J/(mol K)
 def plateau_modulus(rho, M_e, T):
     """Plateau modulus rho R T / M_e (Pa) for the density rho (kg/m^3), M_e (kg/mol) and T (K): the modulus of a
     rubber whose strands are the chain sections between entanglements."""
-    return rho * R_GAS * T / M_e
+    rho_v = as_real_float(rho, "rho", positive=True)
+    me_v = as_real_float(M_e, "M_e", positive=True)
+    T_v = as_real_float(T, "T", positive=True)
+    return rho_v * R_GAS * T_v / me_v
 
 
 def entanglement_molar_mass(rho, G_N, T):
     """Molar mass between entanglements (kg/mol) from the plateau modulus: rho R T / G_N."""
-    return rho * R_GAS * T / G_N
+    rho_v = as_real_float(rho, "rho", positive=True)
+    gn_v = as_real_float(G_N, "G_N", positive=True)
+    T_v = as_real_float(T, "T", positive=True)
+    return rho_v * R_GAS * T_v / gn_v
 
 
 def tube_survival(t, tau_d, terms=2000):
     """Fraction of the original tube still occupied at the time t:
-    sum over odd p of 8/(p^2 pi^2) exp(-p^2 t / tau_d)."""
-    t = np.atleast_1d(np.asarray(t, float))
-    if np.any(t < 0) or tau_d <= 0:
-        raise ValueError("need t >= 0 and tau_d > 0")
-    p = np.arange(1, 2 * terms, 2.0)
-    s = ((8 / (p**2 * np.pi**2))[None, :] * np.exp(-np.outer(t, p**2) / tau_d)).sum(axis=1)
-    return np.where(t == 0.0, 1.0, s)
+    sum over odd p of 8/(p^2 pi^2) exp(-p^2 t / tau_d), using the exact short-time Poisson image limit
+    1 - 4 sqrt(t / tau_d) / pi^(3/2) for t / tau_d <= 0.05 (where neglected image reflections are < 4e-22)."""
+    t_arr = np.atleast_1d(as_real_array(t, "t", non_negative=True))
+    tau_v = as_real_float(tau_d, "tau_d", positive=True)
+    terms_v = as_int_param(terms, "terms", min_value=1)
+    s = t_arr / tau_v
+    short = s <= 0.05
+    s_short = np.where(short, s, 0.0)
+    short_val = 1.0 - 4.0 * np.sqrt(s_short) / (np.pi ** 1.5)
+    if np.all(short):
+        return short_val
+    p = np.arange(1, 2 * terms_v, 2.0)
+    s_long = np.where(short, 1.0, s)
+    long_val = ((8.0 / (p**2 * np.pi**2))[None, :] * np.exp(-np.outer(s_long, p**2))).sum(axis=1)
+    return np.where(short, short_val, long_val)
 
 
 def disengagement_time(Z, tau_e=1.0):

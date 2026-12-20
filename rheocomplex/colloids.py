@@ -74,8 +74,10 @@ def closest_approach_two_step(a, psi0, kap, eps_r=EPS_WATER, T=T_ROOM):
 def barker_henderson_diameter(V_over_kT, r_min, r_max, n=20000):
     """Effective hard-sphere diameter of a soft repulsion (Barker and Henderson 1967):
     d = r_min + integral from r_min to r_max of [1 - exp(-V/k_B T)] dr, r_min being the hard core (2a)."""
+    if r_min < 0 or r_max < r_min or n < 2:
+        raise ValueError("need 0 <= r_min <= r_max and n >= 2")
     r = np.linspace(r_min, r_max, n)
-    return float(r_min + _trapezoid(1 - np.exp(-V_over_kT(r)), r))
+    return float(r_min + _trapezoid(-np.expm1(-np.asarray(V_over_kT(r), dtype=float)), r))
 
 
 def effective_volume_fraction(phi, L, a):

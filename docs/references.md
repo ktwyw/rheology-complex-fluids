@@ -129,7 +129,7 @@ Every entry was verified against the journal's or publisher's bibliographic reco
 - Wiltzius, P., Haller, H. R., Cannell, D. S. and Schaefer, D. W. (1983). Universality for static properties of polystyrenes in good and marginal solvents. *Physical Review Letters* 51, 1183–1186. [DOI: 10.1103/PhysRevLett.51.1183](https://doi.org/10.1103/PhysRevLett.51.1183) [Chapter 11]
 - Witten, T. A. and Sander, L. M. (1981). Diffusion-limited aggregation, a kinetic critical phenomenon. *Physical Review Letters* 47, 1400–1403. [DOI: 10.1103/PhysRevLett.47.1400](https://doi.org/10.1103/PhysRevLett.47.1400) [Chapter 10]
 - Zimm, B. H. (1956). Dynamics of polymer molecules in dilute solution: viscoelasticity, flow birefringence and dielectric loss. *Journal of Chemical Physics* 24, 269–278. [DOI: 10.1063/1.1742462](https://doi.org/10.1063/1.1742462) [Chapter 12]
-- Zimm, B. H. and Stockmayer, W. H. (1949). The dimensions of chain molecules containing branches and rings. *Journal of Chemical Physics* 17, 1310–1314 (pp. 1301–1314). [DOI: 10.1063/1.1747157](https://doi.org/10.1063/1.1747157) [Chapter 14]
+- Zimm, B. H. and Stockmayer, W. H. (1949). The dimensions of chain molecules containing branches and rings. *Journal of Chemical Physics* 17, 1301–1314. [DOI: 10.1063/1.1747157](https://doi.org/10.1063/1.1747157) [Chapter 14]
 - Zimm, B. H., Roe, G. M. and Epstein, L. F. (1956). Solution of a characteristic value problem from the theory of chain molecules. *Journal of Chemical Physics* 24, 279–280. [DOI: 10.1063/1.1742463](https://doi.org/10.1063/1.1742463) [Chapter 12]
 
 ## Books

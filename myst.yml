@@ -13,7 +13,7 @@ project:
     - learning by computing
   authors:
     - name: Yanwei Wang
-      email: yanwei.wang@nu.edu.kz
+      email: wangyanwei@gmail.com
       orcid: 0000-0002-8488-9833
       url: https://research.nu.edu.kz/en/persons/yanwei-wang/
       affiliations:
@@ -35,81 +35,81 @@ project:
     - title: "Part I — Dilute Suspensions"
       children:
         - file: notebooks/part1_dilute_suspensions/01_einstein.ipynb
-          title: "01 · Einstein viscosity"
+          title: "01 · Einstein Viscosity"
         - file: notebooks/part1_dilute_suspensions/02_gap.ipynb
-          title: "02 · Particles in a gap"
+          title: "02 · Particles in a Gap"
         - file: notebooks/part1_dilute_suspensions/03_jeffery.ipynb
-          title: "03 · Jeffery orbits"
+          title: "03 · Jeffery Orbits"
         - file: notebooks/part1_dilute_suspensions/04_spheroid_stress.ipynb
-          title: "04 · Stress of spheroids"
+          title: "04 · Stress of Spheroids"
         - file: notebooks/part1_dilute_suspensions/05_drops.ipynb
-          title: "05 · Emulsions & drops"
-    - title: "Part II — Concentrated & Colloidal"
+          title: "05 · Emulsions & Drops"
+    - title: "Part II — Colloids & Gels"
       children:
         - file: notebooks/part2_concentrated_suspensions/06_forces.ipynb
           title: "06 · Forces & DLVO"
         - file: notebooks/part2_concentrated_suspensions/07_hardspheres.ipynb
-          title: "07 · Brownian hard spheres"
+          title: "07 · Brownian Hard Spheres"
         - file: notebooks/part2_concentrated_suspensions/08_packing.ipynb
-          title: "08 · Size distribution & packing"
+          title: "08 · Multimodal Packing"
         - file: notebooks/part2_concentrated_suspensions/09_colloids.ipynb
-          title: "09 · Stable colloids"
+          title: "09 · Stable Colloids"
         - file: notebooks/part2_concentrated_suspensions/10_flocs.ipynb
-          title: "10 · Flocculated gels & yield"
-    - title: "Part III — Polymeric Liquids"
+          title: "10 · Flocs, Gels & Yield"
+    - title: "Part III — Polymer Liquids"
       children:
         - file: notebooks/part3_polymeric_liquids/11_coils.ipynb
-          title: "11 · Polymer coils"
+          title: "11 · Polymer Coils"
         - file: notebooks/part3_polymeric_liquids/12_chains.ipynb
-          title: "12 · Dumbbells, Rouse & Zimm"
+          title: "12 · Dumbbells & Chains"
         - file: notebooks/part3_polymeric_liquids/13_reptation.ipynb
-          title: "13 · Tube & reptation"
+          title: "13 · Tube & Reptation"
         - file: notebooks/part3_polymeric_liquids/14_blends.ipynb
-          title: "14 · MWD & branching"
+          title: "14 · MWD & Branching"
         - file: notebooks/part3_polymeric_liquids/15_temperature.ipynb
-          title: "15 · Time–temperature shifts"
+          title: "15 · Time–Temp Shifts"
         - file: notebooks/part3_polymeric_liquids/16_project.ipynb
-          title: "16 · Project: sample to die"
+          title: "16 · Sample-to-Die Project"
     - title: "Worked Solutions"
       children:
         - file: solutions/part1_dilute_suspensions/01_solutions.ipynb
-          title: "Sol 01 · Einstein viscosity"
+          title: "Sol 01 · Einstein Viscosity"
         - file: solutions/part1_dilute_suspensions/02_solutions.ipynb
-          title: "Sol 02 · Particles in a gap"
+          title: "Sol 02 · Particles in a Gap"
         - file: solutions/part1_dilute_suspensions/03_solutions.ipynb
-          title: "Sol 03 · Jeffery orbits"
+          title: "Sol 03 · Jeffery Orbits"
         - file: solutions/part1_dilute_suspensions/04_solutions.ipynb
-          title: "Sol 04 · Stress of spheroids"
+          title: "Sol 04 · Spheroid Stress"
         - file: solutions/part1_dilute_suspensions/05_solutions.ipynb
-          title: "Sol 05 · Emulsions & drops"
+          title: "Sol 05 · Emulsions & Drops"
         - file: solutions/part2_concentrated_suspensions/06_solutions.ipynb
           title: "Sol 06 · Forces & DLVO"
         - file: solutions/part2_concentrated_suspensions/07_solutions.ipynb
-          title: "Sol 07 · Brownian hard spheres"
+          title: "Sol 07 · Hard Spheres"
         - file: solutions/part2_concentrated_suspensions/08_solutions.ipynb
-          title: "Sol 08 · Size distribution & packing"
+          title: "Sol 08 · Multimodal Packing"
         - file: solutions/part2_concentrated_suspensions/09_solutions.ipynb
-          title: "Sol 09 · Stable colloids"
+          title: "Sol 09 · Stable Colloids"
         - file: solutions/part2_concentrated_suspensions/10_solutions.ipynb
-          title: "Sol 10 · Flocculated gels & yield"
+          title: "Sol 10 · Flocs & Yield"
         - file: solutions/part3_polymeric_liquids/11_solutions.ipynb
-          title: "Sol 11 · Polymer coils"
+          title: "Sol 11 · Polymer Coils"
         - file: solutions/part3_polymeric_liquids/12_solutions.ipynb
-          title: "Sol 12 · Dumbbells, Rouse & Zimm"
+          title: "Sol 12 · Dumbbells & Chains"
         - file: solutions/part3_polymeric_liquids/13_solutions.ipynb
-          title: "Sol 13 · Tube & reptation"
+          title: "Sol 13 · Tube & Reptation"
         - file: solutions/part3_polymeric_liquids/14_solutions.ipynb
-          title: "Sol 14 · MWD & branching"
+          title: "Sol 14 · MWD & Branching"
         - file: solutions/part3_polymeric_liquids/15_solutions.ipynb
-          title: "Sol 15 · Time–temperature shifts"
+          title: "Sol 15 · Time–Temp Shifts"
         - file: solutions/part3_polymeric_liquids/16_solutions.ipynb
-          title: "Sol 16 · Project: sample to die"
+          title: "Sol 16 · Sample to Die"
     - title: "Appendices"
       children:
         - file: docs/notation.md
           title: "Notation"
         - file: docs/errata_check.md
-          title: "Independent checks"
+          title: "Independent Checks"
         - file: docs/references.md
           title: "References"
 site:

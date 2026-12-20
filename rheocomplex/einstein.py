@@ -8,6 +8,8 @@ dilute window follow from it.
 
 import numpy as np
 
+from ._validation import as_real_array, as_real_float
+
 G = 9.81  # m/s^2, standard gravity
 
 __all__ = [
@@ -87,24 +89,34 @@ def stresslet(E, eta=1.0, a=1.0):
 
 def relative_viscosity_einstein(phi):
     """Einstein law, eta / eta_s = 1 + 5 phi / 2, valid for phi well below 0.05."""
-    phi = np.asarray(phi, dtype=float)
+    phi_in = phi
+    phi = as_real_array(phi, "phi")
     if np.any(phi < 0) or np.any(phi > 0.74):
         raise ValueError("volume fraction must lie between 0 and 0.74")
-    return 1.0 + 2.5 * phi
+    out = 1.0 + 2.5 * phi
+    return float(out) if np.ndim(phi_in) == 0 else out
 
 
 def relative_viscosity_batchelor(phi, k2=6.2):
     """Einstein law with the second-order term k2 phi^2 (k2 = 6.2: Brownian spheres, Batchelor 1977;
     7.6: weak Brownian motion in pure straining, Batchelor and Green 1972)."""
-    phi = np.asarray(phi, dtype=float)
+    phi_in = phi
+    phi = as_real_array(phi, "phi")
+    k2_v = as_real_float(k2, "k2")
     if np.any(phi < 0) or np.any(phi > 0.74):
         raise ValueError("volume fraction must lie between 0 and 0.74")
-    return 1.0 + 2.5 * phi + k2 * phi**2
+    out = 1.0 + 2.5 * phi + k2_v * phi**2
+    return float(out) if np.ndim(phi_in) == 0 else out
 
 
 def einstein_error(phi, k2=6.2):
-    """Relative error of the Einstein law against the law with the phi^2 term."""
-    return 1.0 - relative_viscosity_einstein(phi) / relative_viscosity_batchelor(phi, k2)
+    """Relative error of the Einstein law against the law with the phi^2 term (cancellation-free at tiny phi)."""
+    phi_in = phi
+    phi_arr = as_real_array(phi, "phi")
+    k2_v = as_real_float(k2, "k2")
+    denom = relative_viscosity_batchelor(phi_arr, k2_v)
+    out = (k2_v * (phi_arr ** 2)) / denom
+    return float(out) if np.ndim(phi_in) == 0 else out
 
 
 def extensional_viscosity_ratio(phi):

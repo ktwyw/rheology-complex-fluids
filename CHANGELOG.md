@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.2.0 (2026-12-20)
+
+Third-pass numerical precision, visual typography, MyST equation/sidebar layout, and Macosko Companion trilogy alignment release.
+
+- **Core numerical stability & domain validation (`rheocomplex`):**
+  - *Spheroid orientation & stress (`spheroid_stress`):* separated odd and even low $\mathrm{Pe}$ Galerkin perturbation modes and subtracted the isotropic $\tfrac13\mathbf I$ analytically so $[\eta]$ and $[N_1], [N_2]$ suffer zero quadrature cancellation down to $\lvert\mathrm{Pe}\rvert = 10^{-150}$, and added a 9-term small $\mathrm{Pe}$ series plus boundary-layer Gauss–Legendre mappings in `extension_distribution_moments` / `extension_viscosity` so high $\lvert\mathrm{Pe}\rvert$ extension converges monotonically to `aligned_limits_extension(r)`.
+  - *Polymer coils, chains, reptation & stars (`coils`, `chains`, `reptation`, `blends`):* introduced scale-safe Newton iterations (using $\delta = \alpha - 1$ for $z \le 1$ and $u = \alpha z^{-1/5}$ for $z > 1$ ) and subtraction-free `flory_local_exponent` up to $z = 10^{300}$; cancellation- and overflow-free `chains.shear_startup` and `_phi1`; exact short-time Poisson image limit $1 - 4\sqrt{t/\tau_d}/\pi^{3/2}$ for $t/\tau_d \le 0.05$ in `reptation.tube_survival`; and normalized moment accumulation + 700 $k_BT$ barrier guard in `blends.star_viscosity` / `first_passage_time`.
+  - *Suspensions, drops, forces & shared validation (`_validation`, `einstein`, `forces`, `hardspheres`, `colloids`, `drops`, `temperature`, `sample`, `plotting`):* added `rheocomplex._validation` (`as_real_float`, `as_int_param`, `as_real_array`), rewrote `forces.pb_pressure` / `pb_sphere_integral` via $4\sinh^2(y_m/2)$, eliminated small $\phi$ / near-unity cancellation in `einstein.einstein_error`, `hardspheres.phi_from_viscosity`, and `colloids.barker_henderson_diameter`, routed `drops.steady_shape_shear` through `_maxwell_kernels`, accelerated `sample.moduli` and `capillary_pressure_drop`, and pinned pure-white Matplotlib canvas facecolors in `plotting`.
+- **Figures, notebooks, GFM math & live MyST layout:**
+  - Eliminated all panel-label collisions (`ch09_fig1(b)`, `ch09_fig2(a)`, `ch10_fig1(b)`, `ch10_fig2(b)`, `ch11_fig2(b)`, `ch14_fig2(a)`), smoothed the capillary die-pressure curve in `ch16_fig2(b)`, and added explicit linestyle keys in `ch04_fig2(d)`, `ch05_fig2(a)`, `ch06_fig1(b)`, `ch08_fig2(a)`, and `ch15_fig2(c)`.
+  - Wrapped 14 wide single-line display equations into `\begin{aligned}` blocks, resolved all GitHub GFM inline-math edge cases (`-$`, `%`, `<letter`, `${G'}_\infty$`) across docs and all 32 notebooks, shortened all `myst.yml` TOC titles to single-line Title Case ( $\le 27$ chars), fixed the Zimm & Stockmayer (1949) page range in `docs/references.md`, and standardized author metadata (`wangyanwei@gmail.com`) across the Macosko Companion trilogy.
+
 ## 1.1.1 (2026-12-18)
 
 Second-pass physics, asymptotic, and documentation polish release.

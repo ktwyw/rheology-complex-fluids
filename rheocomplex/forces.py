@@ -7,6 +7,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from ._validation import as_real_array, as_real_float
+
 __all__ = ["E_CHARGE", "EPS0", "KB", "N_AVOGADRO", "T_ROOM", "EPS_WATER", "thermal_voltage", "kappa", "debye_length",
            "effective_hamaker", "hamaker_spheres", "hamaker_near", "hamaker_far", "pb_gap_from_midplane", "pb_midplane",
            "pb_pressure", "pb_sphere_integral", "double_layer_pb", "double_layer_thin", "double_layer_thick",
@@ -23,21 +25,26 @@ EPS_WATER = 78.5                # relative permittivity of water at 25 C (assume
 
 def thermal_voltage(T=T_ROOM, z=1):
     """k_B T / (z e), 25.7 mV for z = 1 at 298.15 K."""
-    return KB * T / (z * E_CHARGE)
+    T_v = as_real_float(T, "T", positive=True)
+    z_v = as_real_float(z, "z", positive=True)
+    return KB * T_v / (z_v * E_CHARGE)
 
 
 def kappa(c_molar, z=1, eps_r=EPS_WATER, T=T_ROOM):
     """Debye-Hueckel constant (1/m) of a symmetric z:z electrolyte of concentration c_molar (mol/L):
     kappa^2 = 2 n z^2 e^2 / (eps k_B T), n the number of ions of one sign per volume."""
-    if np.any(np.asarray(c_molar) <= 0):
-        raise ValueError("the concentration must be positive")
-    n = np.asarray(c_molar, float) * 1e3 * N_AVOGADRO
-    return np.sqrt(2 * n * (z * E_CHARGE) ** 2 / (eps_r * EPS0 * KB * T))
+    c_arr = as_real_array(c_molar, "c_molar", positive=True)
+    z_v = as_real_float(z, "z", positive=True)
+    eps_v = as_real_float(eps_r, "eps_r", positive=True)
+    T_v = as_real_float(T, "T", positive=True)
+    n = c_arr * 1e3 * N_AVOGADRO
+    out = np.sqrt(2.0 * n * (z_v * E_CHARGE) ** 2 / (eps_v * EPS0 * KB * T_v))
+    return float(out) if np.ndim(c_molar) == 0 else out
 
 
 def debye_length(c_molar, z=1, eps_r=EPS_WATER, T=T_ROOM):
     """1 / kappa in metres."""
-    return 1 / kappa(c_molar, z, eps_r, T)
+    return 1.0 / kappa(c_molar, z, eps_r, T)
 
 
 def effective_hamaker(A_particle, A_medium):
@@ -125,8 +132,9 @@ def pb_midplane(y0, kh):
 
 
 def pb_pressure(y0, kh):
-    """Repulsive pressure between the plates in units of n k_B T: 2 (cosh ym - 1)."""
-    return 2 * (np.cosh(pb_midplane(y0, kh)) - 1)
+    """Repulsive pressure between the plates in units of n k_B T: 2 (cosh ym - 1) = 4 sinh^2(ym / 2)."""
+    ym = pb_midplane(y0, kh)
+    return float(4.0 * np.sinh(0.5 * ym) ** 2)
 
 
 def pb_sphere_integral(y0, kH, n=3000):
@@ -145,7 +153,7 @@ def pb_sphere_integral(y0, kH, n=3000):
     # mid-plane potentials from just below y0 (small gap) down to very small values (large gap)
     ym = y0 * np.concatenate([1 - np.geomspace(1e-9, 0.5, n // 2), np.geomspace(0.5, 1e-7, n // 2)[1:]])
     x = pb_gap_from_midplane(y0, ym)                               # increasing gap
-    P = 2 * (np.cosh(ym) - 1)
+    P = 4.0 * np.sinh(0.5 * ym) ** 2
     tail = 64 * g**2 * np.exp(-x[-1])                              # weak overlap beyond the largest gap
     seg = 0.5 * (P[1:] + P[:-1]) * np.diff(x)
     W = np.concatenate([np.cumsum(seg[::-1])[::-1], [0.0]]) + tail

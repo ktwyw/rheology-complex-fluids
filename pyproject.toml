@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rheocomplex"
-version = "1.1.1"
+version = "1.2.0"
 description = "Rheology of Complex Fluids by Computing: executed notebooks on suspensions, emulsions and polymeric liquids"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 license-files = ["LICENSE", "DATA_LICENSE.md"]
-authors = [{ name = "Yanwei Wang", email = "yanwei.wang@nu.edu.kz" }]
+authors = [{ name = "Yanwei Wang", email = "wangyanwei@gmail.com" }]
 keywords = [
     "rheology",
     "complex-fluids",

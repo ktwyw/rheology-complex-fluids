@@ -5,6 +5,8 @@ construction of a master curve from isothermal data by shifting, with fits of th
 
 import numpy as np
 
+from ._validation import as_real_array, as_real_float
+
 __all__ = ["R_GAS", "LN10", "arrhenius_shift", "wlf_shift", "wlf_change_reference", "wlf_activation_energy",
            "vogel_temperature", "doolittle_shift", "wlf_from_free_volume", "free_volume_from_wlf", "vertical_shift",
            "fox_flory_tg", "best_shift", "master_curve", "fit_wlf", "fit_arrhenius", "WLF_TABLE"]
@@ -18,16 +20,27 @@ WLF_TABLE = {"polystyrene": (373.0, 13.7, 50.0, 373.0), "polyisobutylene": (298.
 
 def arrhenius_shift(T, T_ref, E):
     """log10 of the shift factor for the activation energy E (J/mol): (E / (2.303 R)) (1/T - 1/T_ref)."""
-    return E / (LN10 * R_GAS) * (1 / np.asarray(T, float) - 1 / T_ref)
+    T_in = T
+    T_arr = as_real_array(T, "T", positive=True)
+    Tref_v = as_real_float(T_ref, "T_ref", positive=True)
+    E_v = as_real_float(E, "E")
+    out = E_v / (LN10 * R_GAS) * (1.0 / T_arr - 1.0 / Tref_v)
+    return float(out) if np.ndim(T_in) == 0 else out
 
 
 def wlf_shift(T, T_ref, C1, C2):
     """log10 of the shift factor of the Williams-Landel-Ferry form: -C1 (T - T_ref) / (C2 + T - T_ref).
     Valid above the Vogel temperature T_ref - C2."""
-    d = np.asarray(T, float) - T_ref
-    if np.any(C2 + d <= 0):
+    T_in = T
+    T_arr = as_real_array(T, "T")
+    Tref_v = as_real_float(T_ref, "T_ref")
+    C1_v = as_real_float(C1, "C1")
+    C2_v = as_real_float(C2, "C2")
+    d = T_arr - Tref_v
+    if np.any(C2_v + d <= 0):
         raise ValueError("temperature at or below the Vogel temperature T_ref - C2")
-    return -C1 * d / (C2 + d)
+    out = -C1_v * d / (C2_v + d)
+    return float(out) if np.ndim(T_in) == 0 else out
 
 
 def wlf_change_reference(C1, C2, T_ref, T_new):
@@ -64,25 +77,42 @@ def doolittle_shift(T, T_ref, f_ref, alpha_f, B=1.0):
 
 def wlf_from_free_volume(f_ref, alpha_f, B=1.0):
     """WLF constants from the free volume: C1 = B/(2.303 f_ref), C2 = f_ref/alpha_f."""
-    return B / (LN10 * f_ref), f_ref / alpha_f
+    fr_v = as_real_float(f_ref, "f_ref", positive=True)
+    af_v = as_real_float(alpha_f, "alpha_f", positive=True)
+    B_v = as_real_float(B, "B", positive=True)
+    return B_v / (LN10 * fr_v), fr_v / af_v
 
 
 def free_volume_from_wlf(C1, C2, B=1.0):
     """Fractional free volume at the reference temperature and its thermal expansion from WLF constants."""
-    f = B / (LN10 * C1)
-    return f, f / C2
+    c1_v = as_real_float(C1, "C1", positive=True)
+    c2_v = as_real_float(C2, "C2", positive=True)
+    B_v = as_real_float(B, "B", positive=True)
+    f = B_v / (LN10 * c1_v)
+    return f, f / c2_v
 
 
 def vertical_shift(T, T_ref, expansion=0.0):
     """Factor b_T = rho T / (rho_ref T_ref) by which moduli at T exceed those at the reference temperature at the
     same reduced frequency; the density falls as rho_ref (1 - expansion (T - T_ref))."""
-    T = np.asarray(T, float)
-    return (1 - expansion * (T - T_ref)) * T / T_ref
+    T_in = T
+    T_arr = as_real_array(T, "T", positive=True)
+    Tref_v = as_real_float(T_ref, "T_ref", positive=True)
+    exp_v = as_real_float(expansion, "expansion")
+    if np.any(1.0 - exp_v * (T_arr - Tref_v) <= 0.0):
+        raise ValueError("density factor 1 - expansion * (T - T_ref) must be positive")
+    out = (1.0 - exp_v * (T_arr - Tref_v)) * T_arr / Tref_v
+    return float(out) if np.ndim(T_in) == 0 else out
 
 
 def fox_flory_tg(M_n, Tg_inf, K):
     """Glass temperature of chains of number-average molar mass M_n: Tg_inf - K / M_n."""
-    return Tg_inf - K / np.asarray(M_n, float)
+    M_in = M_n
+    mn_arr = as_real_array(M_n, "M_n", positive=True)
+    tg_v = as_real_float(Tg_inf, "Tg_inf")
+    k_v = as_real_float(K, "K")
+    out = tg_v - k_v / mn_arr
+    return float(out) if np.ndim(M_in) == 0 else out
 
 
 def _mismatch(xa, ya_list, xb, yb_list, s, min_overlap):

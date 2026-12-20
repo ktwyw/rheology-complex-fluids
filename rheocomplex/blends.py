@@ -6,6 +6,7 @@ potential (Pearson and Helfand 1984; Ball and McLeish 1989).  From structure to 
 
 import numpy as np
 
+from ._validation import as_int_param, as_real_array, as_real_float
 from .reptation import tube_survival
 
 __all__ = ["averages", "lognormal_fractions", "most_probable_fractions", "binary", "linear_spectrum",
@@ -185,14 +186,19 @@ def first_passage_time(s, Z_a, dilution=False, nu=1.875, points=4001):
     """Mean time for the arm end, diffusing in the potential `arm_potential` with unit diffusion coefficient in s
     and a reflecting wall at s = 0, to reach the depth s for the first time:
     integral from 0 to s of exp(U(y)) [integral from 0 to y of exp(-U(z)) dz] dy.  Returns an array for array s."""
-    s = np.atleast_1d(np.asarray(s, float))
-    if np.any(s < 0):
-        raise ValueError("retraction depth s must be non-negative")
+    za_v = as_real_float(Z_a, "Z_a", non_negative=True)
+    nu_v = as_real_float(nu, "nu", positive=True)
+    pts_v = as_int_param(points, "points", min_value=11)
+    s = np.atleast_1d(as_real_array(s, "s", non_negative=True))
+    if np.any(s > 1.0) and dilution:
+        raise ValueError("retraction depth s must lie in [0, 1] with dynamic dilution")
     s_max = float(s.max())
     if s_max == 0.0:
         return np.zeros_like(s)
-    y = np.linspace(0, s_max, points)
-    U = arm_potential(y, Z_a, dilution, nu)
+    y = np.linspace(0.0, s_max, pts_v)
+    U = arm_potential(y, za_v, dilution, nu_v)
+    if float(np.max(U)) > 700.0:
+        raise ValueError("arm potential exceeds 700 kT (first-passage time overflows float64)")
     dy = np.diff(y)
     dU = np.diff(U)
     edU = np.exp(dU)
@@ -240,8 +246,13 @@ def star_relaxation(t, Z_a, dilution=False, points=400, nu=1.875):
 def star_viscosity(Z_a, dilution=False, points=400, nu=1.875):
     """(viscosity over G_N, compliance times G_N, longest time) of the star melt, in the units of
     `star_relaxation`: the integrals of the spectrum of retraction times."""
-    s = (np.arange(points) + 0.5) / points
+    pts_v = as_int_param(points, "points", min_value=2)
+    s = (np.arange(pts_v) + 0.5) / pts_v
     tau = first_passage_time(s, Z_a, dilution, nu=nu)
-    wgt = arm_weight(s, dilution) / points
-    eta = np.sum(wgt * tau)
-    return float(eta), float(np.sum(wgt * tau**2) / eta**2), float(first_passage_time(1.0, Z_a, dilution, nu=nu)[0])
+    wgt = arm_weight(s, dilution) / pts_v
+    tau_max = float(np.max(tau))
+    u = tau / tau_max
+    u_eta = float(np.sum(wgt * u))
+    eta = float(u_eta * tau_max)
+    comp = float(np.sum(wgt * (u * u)) / (u_eta * u_eta))
+    return eta, comp, float(first_passage_time(1.0, Z_a, dilution, nu=nu)[0])
